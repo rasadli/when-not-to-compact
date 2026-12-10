@@ -1,0 +1,11 @@
+{
+  "machine": "Rashad",
+  "os": "Windows-10-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "logical_cores": 12,
+  "python": "3.11.18",
+  "pyspark": "3.5.10",
+  "java": "openjdk version \"17.0.10\" 2024-01-16",
+  "ram_gb": 15.7,
+  "disk": "NVMe SSD (512 GB, ~58 GB free at setup)"
+}

@@ -1,0 +1,10 @@
+data/
+results/raw/**/table
+spark-warehouse/
+metastore_db/
+__pycache__/
+.venv/
+tools/
+*.pyc
+.pytest_cache/
+derby.log

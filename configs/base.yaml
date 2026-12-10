@@ -1,0 +1,39 @@
+# Frozen reference configuration (task 0.3). Change only with a written reason in the README.
+data:
+  months: [[2024, 1], [2024, 2]]
+  raw_dir: data/raw
+  clean: data/staging/clean
+  base: data/staging/base
+  holdout: data/staging/holdout
+  snapshot: data/snapshots/initial
+  split_seed: 42
+  base_fraction: 0.7
+table:
+  initial_rows_per_file: 2000
+  ingest_rows_per_file: 200
+  target_file_mb: 128
+workload:
+  n_cycles: 16
+  queries_per_cycle: 20
+  mix: {filter: 0.50, count: 0.35, full_scan: 0.15}
+  zipf_s: 1.1
+  p_background: 0.10
+  hot_before: ["2024-02-16", "2024-02-29"]   # inclusive date range
+  hot_after:  ["2024-01-08", "2024-01-21"]
+  shift_cycle: null                           # shift.yaml sets 8
+  ingest_recent: 7
+  ingest_random: 3
+budget:
+  fractions_main: [0.25]
+  fractions_sweep: [0.10, 0.50]
+  c_all_per_cycle: null                       # filled after pilot (6.3)
+policies:
+  filecount: {n_threshold: 20}
+  ours: {decay: 0.7, horizon: 3, threshold: 1.0}
+spark:
+  cores: 4
+  driver_mem: 4g
+seeds:
+  pilot: [1, 2]
+  eval: [101, 102, 103, 104, 105]
+cost_model: results/cost_model.json
