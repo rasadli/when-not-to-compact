@@ -26,10 +26,10 @@ workload:
 budget:
   fractions_main: [0.25]
   fractions_sweep: [0.10, 0.50]
-  c_all_per_cycle: null                       # filled after pilot (6.3)
+  c_all_per_cycle: 3.701                      # pilot 6.3: compact-all, stable, seed 1 (55.5 s / 15 compacting cycles)
 policies:
   filecount: {n_threshold: 20}
-  ours: {decay: 0.7, horizon: 3, threshold: 1.0}
+  ours: {decay: 0.5, horizon: 4, threshold: 1.0}   # frozen after pilot tuning (6.3)
 spark:
   cores: 4
   driver_mem: 4g

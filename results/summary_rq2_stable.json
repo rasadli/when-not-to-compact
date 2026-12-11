@@ -1,0 +1,120 @@
+{
+  "scenario": "stable",
+  "budget_frac": 0.25,
+  "n_seeds": 5,
+  "table": {
+    "all": {
+      "J": {
+        "mean": 123.51472256001867,
+        "ci95": 9.520603853576953
+      },
+      "query_s": {
+        "mean": 67.87190627999516,
+        "ci95": 6.5241784667982685
+      },
+      "compact_s": {
+        "mean": 55.642816280023546,
+        "ci95": 4.1261223944476715
+      }
+    },
+    "filecount": {
+      "J": {
+        "mean": 215.4700345000121,
+        "ci95": 18.867586728251062
+      },
+      "query_s": {
+        "mean": 204.61937302000297,
+        "ci95": 18.84116739404037
+      },
+      "compact_s": {
+        "mean": 10.850661480009148,
+        "ci95": 0.3957180958840743
+      }
+    },
+    "none": {
+      "J": {
+        "mean": 278.9951245799617,
+        "ci95": 53.922943585191234
+      },
+      "query_s": {
+        "mean": 278.9951245799617,
+        "ci95": 53.922943585191234
+      },
+      "compact_s": {
+        "mean": 0.0,
+        "ci95": 0.0
+      }
+    },
+    "ours": {
+      "J": {
+        "mean": 213.72682836000894,
+        "ci95": 19.85353511832904
+      },
+      "query_s": {
+        "mean": 203.12604628001282,
+        "ci95": 19.606849887977617
+      },
+      "compact_s": {
+        "mean": 10.600782079996133,
+        "ci95": 0.3574763058995431
+      }
+    }
+  },
+  "ours_minus_filecount": {
+    "J": {
+      "n": 5,
+      "mean_diff": -1.743206140003167,
+      "ci95": 15.01936565845512,
+      "t": -0.3222450444861439,
+      "p": 0.7634060721164626
+    },
+    "query_s": {
+      "n": 5,
+      "mean_diff": -1.493326739990141,
+      "ci95": 15.082707207646596,
+      "t": -0.27489360236367943,
+      "p": 0.7970124338727129
+    }
+  },
+  "ours_vs_all_pct": {
+    "query_time": 299.27853424662544,
+    "compaction_time": 19.05148371111824
+  },
+  "ours_minus_all_J": {
+    "n": 5,
+    "mean_diff": 90.21210579999028,
+    "ci95": 13.50251821870488,
+    "t": 18.549796084036885,
+    "p": 4.970807773768244e-05
+  },
+  "filecount_vs_all_pct": {
+    "query_time": 301.4787475923795,
+    "compaction_time": 19.50056126814823
+  },
+  "budget_accounting": {
+    "filecount": {
+      "budget_per_cycle_s_mean": 0.9252499999999999,
+      "budget_per_cycle_s_max": 0.92525,
+      "compact_s_mean": 10.850661480009148,
+      "compact_s_max": 11.237434699985895,
+      "n_overshoot_mean": 0.0,
+      "n_overshoot_max": 0.0,
+      "max_overshoot_s_mean": 0.0,
+      "max_overshoot_s_max": 0.0,
+      "final_debt_s_mean": 0.0,
+      "final_debt_s_max": 0.0
+    },
+    "ours": {
+      "budget_per_cycle_s_mean": 0.9252499999999999,
+      "budget_per_cycle_s_max": 0.92525,
+      "compact_s_mean": 10.600782079996133,
+      "compact_s_max": 10.828171999994083,
+      "n_overshoot_mean": 0.4,
+      "n_overshoot_max": 1.0,
+      "max_overshoot_s_mean": 0.01449345999872308,
+      "max_overshoot_s_max": 0.0470781999977187,
+      "final_debt_s_mean": 0.0,
+      "final_debt_s_max": 0.0
+    }
+  }
+}

@@ -1,0 +1,3 @@
+extends: configs/test.yaml
+workload:
+  shift_cycle: 1

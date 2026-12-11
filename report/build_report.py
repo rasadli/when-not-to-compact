@@ -1,0 +1,637 @@
+"""Phase 8: build the final report from the course template and the results files.
+
+Usage, from the repo root:  python report/build_report.py
+Input:  report/template.docx, results/*.json|csv, results/figures/*.png, configs/base.yaml
+Output: report/INFT4836_Final_Report.docx
+
+Text that still needs results is inserted as a yellow-highlighted "[TO FILL: ...]" placeholder.
+"""
+import copy, glob, json, os, sys
+import pandas as pd
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import docx
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+from src.config import load_config
+
+TEMPLATE, OUT = "report/template.docx", "report/INFT4836_Final_Report.docx"
+FIG = "results/figures"
+TEAM_NAME = "Distributed Disappointment"
+TITLE = "When Not to Compact: Budget-Aware Parquet Compaction in Apache Spark"
+MEMBERS = [("Lala Huseynova", "18047"), ("Khavar Jabbarli", "18167"),
+           ("Khizri Sakhrayev", "20578"), ("Rashad Asadli", "17960")]
+HISTORY = [("18.11.2026", "Project proposal: initial draft submitted"),
+           ("20.11.2026", "Project proposal: edits and updates"),
+           ("21.11.2026", "Project proposal: final version submitted"),
+           ("10.12.2026", "Final report: methods and RQ1 results drafted"),
+           ("15.12.2026", "Final report submitted")]
+HEADING_NUM_ID = "2"      # the template's decimal outline list (1, 1.1, 1.1.1)
+
+cfg = load_config("configs/base.yaml")
+
+
+def jload(path):
+    return json.load(open(path)) if os.path.exists(path) else None
+
+
+RQ1 = jload("results/rq1_summary.json")
+CM = jload("results/cost_model.json")
+RQ2 = jload("results/summary_rq2_stable.json")
+RQ3 = "results/summary_rq3.csv" if os.path.exists("results/summary_rq3.csv") else None
+
+
+def _derived():
+    """Numbers that are not in the summary files: query-type shares, shift paired tests, decision counts."""
+    import glob
+    from scipy import stats
+    paths = glob.glob("results/raw/*/*/events.csv")
+    if not paths or not RQ3:
+        return None, None, None
+    ev = pd.concat(pd.read_csv(p, usecols=["scenario", "method", "seed", "cycle", "event", "qtype", "seconds", "reason"])
+                   for p in paths)
+    q = ev[(ev.event == "query") & (ev.scenario == "stable")]
+    share = (q[q.qtype == "full_scan"].groupby("method").seconds.sum() / q.groupby("method").seconds.sum()).to_dict()
+
+    def paired(a, b):
+        t = stats.ttest_rel(a, b)
+        return {"d": float((a - b).mean()), "p": float(t.pvalue)}
+    r = pd.read_csv("results/summary_rq3_runs.csv")
+    o, fc = r[r.method == "ours"].set_index("seed"), r[r.method == "filecount"].set_index("seed")
+    runs = pd.read_csv("results/summary_runs.csv")
+    sh = runs[runs.scenario == "shift"]
+    jo, jf = sh[sh.method == "ours"].set_index("seed").J, sh[sh.method == "filecount"].set_index("seed").J
+    shift = {"share": paired(o.new_hot_share, fc.new_hot_share), "post": paired(o.post_J, fc.post_J),
+             "J": {**paired(jo, jf), "ours": jo.mean(), "filecount": jf.mean()}}
+    d = ev[(ev.event == "decision") & (ev.method == "ours")]
+    n_rc = d.groupby(["scenario", "seed"]).ngroups * (cfg["workload"]["n_cycles"] - 1)
+    dec = {"per_cycle": len(d) / n_rc, "nw_per_cycle": (d.reason == "not_worth_it").sum() / n_rc,
+           "nw_share": (d.reason == "not_worth_it").mean(), "ours_comp": (d.reason == "fits_budget").sum() / n_rc}
+    return share, shift, dec
+
+
+RQ2_SCAN_SHARE, SHIFT, DEC = _derived()
+
+doc = docx.Document(TEMPLATE)
+body = doc.element.body
+fig_no, tab_no = [0], [0]
+
+
+# ---------------------------------------------------------------- helpers
+def set_num(p, ilvl):
+    pPr = p._p.get_or_add_pPr()
+    numPr = OxmlElement("w:numPr")
+    lvl, nid = OxmlElement("w:ilvl"), OxmlElement("w:numId")
+    lvl.set(qn("w:val"), str(ilvl)); nid.set(qn("w:val"), HEADING_NUM_ID)
+    numPr.append(lvl); numPr.append(nid)
+    pPr.insert(0, numPr) if pPr.find(qn("w:pStyle")) is None else pPr.find(qn("w:pStyle")).addnext(numPr)
+
+
+def H1(text, numbered=True):
+    p = doc.add_paragraph(text, style="Heading 1")
+    if numbered:
+        set_num(p, 0)
+    return p
+
+
+def H2(text):
+    p = doc.add_paragraph(text, style="Heading 2")
+    set_num(p, 1)
+    return p
+
+
+def H3(text):
+    p = doc.add_paragraph()
+    r = p.add_run(text); r.bold = True
+    p.paragraph_format.space_before = Pt(8); p.paragraph_format.keep_with_next = True
+    return p
+
+
+def runs(p, parts):
+    """parts: str, or list of str / (str, 'b'|'i'|'code'|'todo')."""
+    if isinstance(parts, str):
+        parts = [parts]
+    for part in parts:
+        text, kind = (part, "") if isinstance(part, str) else part
+        r = p.add_run(text)
+        if "b" in kind.split():
+            r.bold = True
+        if "i" in kind.split():
+            r.italic = True
+        if "code" in kind.split():
+            r.font.name = "Consolas"; r.font.size = Pt(9.5)
+        if "todo" in kind.split():
+            r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+    return p
+
+
+def P(parts, style=None, align=None):
+    p = doc.add_paragraph(style=style)
+    runs(p, parts)
+    if align == "center":
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    elif align != "left":
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    return p
+
+
+def TODO(text):
+    return P([(f"[TO FILL: {text}]", "todo")], align="left")
+
+
+def bullets(items):
+    for it in items:
+        p = doc.add_paragraph(style="List Paragraph")
+        pPr = p._p.get_or_add_pPr()
+        numPr = OxmlElement("w:numPr")
+        lvl, nid = OxmlElement("w:ilvl"), OxmlElement("w:numId")
+        lvl.set(qn("w:val"), "0"); nid.set(qn("w:val"), "1")     # template's bullet list
+        numPr.append(lvl); numPr.append(nid); pPr.append(numPr)
+        runs(p, it)
+        p.paragraph_format.space_after = Pt(2)
+
+
+def equation(text):
+    p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run(text); r.font.name = "Cambria Math"; r.font.size = Pt(12)
+    return p
+
+
+def code_block(lines):
+    for ln in lines:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(0); p.paragraph_format.left_indent = Inches(0.3)
+        r = p.add_run(ln if ln else " "); r.font.name = "Consolas"; r.font.size = Pt(9)
+    doc.paragraphs[-1].paragraph_format.space_after = Pt(8)
+
+
+def caption(kind, text):
+    counter = fig_no if kind == "Figure" else tab_no
+    counter[0] += 1
+    p = doc.add_paragraph()
+    r = p.add_run(f"{kind} {counter[0]}. "); r.bold = True; r.font.size = Pt(9.5)
+    r2 = p.add_run(text); r2.italic = True; r2.font.size = Pt(9.5)
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER if kind == "Figure" else WD_ALIGN_PARAGRAPH.LEFT
+    if kind == "Table":
+        p.paragraph_format.keep_with_next = True
+    return counter[0]
+
+
+def figure(png, text, width=6.0):
+    path = os.path.join(FIG, png)
+    if os.path.exists(path):
+        p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(path, width=Inches(width))
+        p.paragraph_format.keep_with_next = True
+    else:
+        TODO(f"figure {png} (generated by the analysis scripts)")
+    return caption("Figure", text)
+
+
+def shade(cell, hex_fill):
+    tcPr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear"); shd.set(qn("w:color"), "auto"); shd.set(qn("w:fill"), hex_fill)
+    tcPr.append(shd)
+
+
+def table(header, rows, widths=None, text=None):
+    n = caption("Table", text) if text else None
+    t = doc.add_table(rows=1 + len(rows), cols=len(header))
+    t.style = doc.styles["Table Grid"]; t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for j, h in enumerate(header):
+        c = t.rows[0].cells[j]; c.text = ""
+        r = c.paragraphs[0].add_run(h); r.bold = True; r.font.size = Pt(9.5)
+        shade(c, "D9E2F3")
+    for i, row in enumerate(rows, 1):
+        for j, v in enumerate(row):
+            c = t.rows[i].cells[j]; c.text = ""
+            todo = isinstance(v, tuple)
+            r = c.paragraphs[0].add_run(v[0] if todo else str(v)); r.font.size = Pt(9.5)
+            if todo:
+                r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+    if widths:
+        for row in t.rows:
+            for j, w in enumerate(widths):
+                row.cells[j].width = Inches(w)
+    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+    return n
+
+
+def f(x, nd=2):
+    return f"{x:.{nd}f}"
+
+
+# ---------------------------------------------------------------- cover page (keep the template's own layout)
+children = list(body.iterchildren())
+team_p = docx.text.paragraph.Paragraph(children[3], doc)
+team_p.add_run(TEAM_NAME)
+title_p = copy.deepcopy(children[3])
+team_p._p.addnext(title_p)
+title_p = docx.text.paragraph.Paragraph(title_p, doc)
+for r in title_p.runs:
+    r._r.getparent().remove(r._r)
+title_p.add_run("Project Title: ")
+r = title_p.add_run(TITLE); r.bold = True
+
+mem_t, hist_t = doc.tables[1], doc.tables[2]
+for i, (name, sid) in enumerate(MEMBERS, 1):
+    mem_t.rows[i].cells[0].text, mem_t.rows[i].cells[1].text = name, sid
+for i, (date, desc) in enumerate(HISTORY, 1):
+    while i >= len(hist_t.rows):
+        hist_t.add_row()
+    hist_t.rows[i].cells[0].text, hist_t.rows[i].cells[1].text = date, desc
+
+# remove the template's section skeleton (from "1 Analysis" on); the sections are rebuilt below
+start = next(i for i, el in enumerate(body.iterchildren())
+             if el.tag == qn("w:p") and "Analysis" in "".join(el.itertext()))
+for el in list(body.iterchildren())[start:]:
+    if el.tag != qn("w:sectPr"):
+        body.remove(el)
+
+# ---------------------------------------------------------------- 1 Analysis
+w, d, t, pol, bud = cfg["workload"], cfg["data"], cfg["table"], cfg["policies"], cfg["budget"]
+H1("Analysis")
+H2("Motivation")
+P("Big data systems often store data as Parquet files and process it with Apache Spark [4], [5]. When new data "
+  "arrives in small batches, a table ends up with many small files. This slows down queries, because Spark has to "
+  "list, open and read the footer of each file separately. This is known as the small files problem.")
+P("The usual solution is compaction: merging small files into bigger ones. Delta Lake and Apache Iceberg already "
+  "support compacting selected partitions. The hard part is deciding which partitions to compact. Compaction takes "
+  "compute time, so compacting data that is rarely queried is a waste, and the data that is queried most often "
+  "changes over time. Some work also reports that compaction does not help every query equally [2]. The question "
+  "this project studies is therefore: which partitions are worth compacting under a limited budget, and when is it "
+  "better not to compact at all?")
+H2("Problem Description")
+P("We consider a Parquet table that keeps receiving new data and is queried by a workload that changes over time. "
+  "Only a limited amount of compute time can be spent on compaction in each cycle, so not everything can be "
+  "compacted. The goal is to choose partitions so that the total cost is as low as possible:")
+equation("J = Σq∈Q Tq + Σp∈C Tcompact,p")
+P("J is the total time of all queries plus the total time of all compaction jobs during the experiment. Both run on "
+  "the same Spark setup, so they can be added. Ingestion of new data is the same for every method; it is measured "
+  "and logged but not counted in J.")
+P("Recent work studies related problems. AutoComp [1] automates compaction but does not adapt to the query "
+  "workload. Smart Compaction [2] decides from table metadata only, without looking at how often data is queried. "
+  "PTO [3] uses the workload, but to choose the table layout, not to decide which partitions to compact. In practice "
+  "a common rule is simply \"compact when a partition has more than N files\". Our policy differs because it:")
+bullets([[("(a) Recency: ", "b"), "gives more weight to recent queries, so it stops compacting data that is no longer used;"],
+         [("(b) Query type: ", "b"), "estimates the benefit separately per query type, since compaction does not help all queries equally;"],
+         [("(c) Skip if not worth it: ", "b"), "skips a partition when the expected benefit is not larger than the predicted compaction cost."]])
+P([("Research questions. ", "b")])
+bullets([[("RQ1: ", "b"), "How much do small files slow down Spark queries, and how much does compaction cost?"],
+         [("RQ2: ", "b"), "With the same budget, does our policy choose better partitions than a simple file-count rule?"],
+         [("RQ3: ", "b"), "How well does our policy adapt when the workload changes?"]])
+H2("Project Objective")
+P("The objective was to build and evaluate a simple compaction policy for Spark that adapts to the workload and "
+  "stays within a budget. Concretely, we:")
+bullets(["set up experiments in PySpark on the public NYC TLC Yellow Taxi dataset [6], with a stable and a shifting "
+         "workload and three query types (filters, counts and full scans);",
+         "measured how much small files and compaction cost, and fitted a linear cost model from these measurements (RQ1);",
+         "implemented our policy and compared it with three baselines: no compaction, compact everything, and a "
+         "file-count rule, where both budgeted methods get exactly the same budget and executor (RQ2);",
+         "measured total cost, query time and adaptation after the workload change, repeating each experiment with "
+         "5 seeds (RQ2, RQ3)."])
+P("Hypothesis: with the same budget, the policy gives query performance close to compacting everything while "
+  "spending less compaction time, and it chooses partitions better than the file-count rule, especially after the "
+  "workload shifts.")
+
+# ---------------------------------------------------------------- 2 Validation (experimental setup)
+H1("Validation")
+P("This section describes how the hypothesis was tested: the data, the simulated table, the workload, the cost "
+  "model, the compared methods, the budget, the metrics, and how the implementation itself was checked. All code, "
+  "configurations and logs are in the project repository; every parameter below comes from configs/base.yaml.")
+H2("Dataset and preparation")
+P(f"We used the NYC TLC Yellow Taxi trip records for January and February 2024 [6] (2,964,624 and 3,007,526 rows). "
+  "Each month was read separately and a fixed subset of 10 columns was cast to fixed types (pickup and drop-off "
+  "time, passenger count, trip distance, pickup and drop-off zone, payment type, fare, tip and total amount). We "
+  "derived pickup_date and dropped 33 rows whose date lay outside the file's month, leaving 5,972,117 rows over "
+  "exactly 60 dates. The clean data was split once with a fixed seed into a base table (70%, 4,180,670 rows) and a "
+  f"held-out pool (30%, 1,791,447 rows) that is divided into {w['n_cycles']} chunks, one per cycle.")
+H2("Simulated table and compaction procedure")
+P(f"The table is plain Parquet, partitioned by pickup_date (60 daily partitions). The initial snapshot was written "
+  f"with at most {t['initial_rows_per_file']:,} rows per file, which gives 2,118 files (24–46 per partition, median "
+  "36) and 122 MB in total, so every method starts with a small-files problem. Every run works on its own copy of "
+  "this snapshot.")
+P(f"In each cycle c, chunk c of the pool is ingested, restricted to {w['ingest_recent']} recent dates (the last "
+  f"{w['ingest_recent']} days of February) plus {w['ingest_random']} older dates drawn with the run's seed (late "
+  f"arrivals). Ingestion writes at most {t['ingest_rows_per_file']} rows per file, so each target partition gains "
+  "about 9–13 new small files per cycle. The ingestion plan is identical for every method with the same seed.")
+P(f"Compacting a partition rewrites it into ⌈bytes / {t['target_file_mb']} MB⌉ files (one file for every partition "
+  "here) with coalesce, without a shuffle. Before the old folder is replaced, the row count of the new files is "
+  "checked against the Parquet footers of the old files; on a mismatch the original is kept. The folders are then "
+  "swapped (old folder to a trash folder, new folder into place) and the trash is deleted. All of this is inside "
+  "the timer, so T_compact,p is the full cost of a compaction. A recovery routine restores a partition if a run "
+  "stops between the two renames.")
+H2("Workload")
+mix = w["mix"]
+P(f"One cycle is: ingest → run the cycle's {w['queries_per_cycle']} queries → the policy observes them → the policy "
+  f"selects partitions → compaction (which benefits the next cycle). There are {w['n_cycles']} cycles; no method "
+  "compacts after the final cycle's queries, because no measured query could benefit. The query types are:")
+bullets([[("filter ", "b"), f"({int(mix['filter']*100)}%): one partition, trip_distance > 5, average fare and row count;"],
+         [("count ", "b"), f"({int(mix['count']*100)}%): row count over 1–3 partitions;"],
+         [("full scan ", "b"), f"({int(mix['full_scan']*100)}%): the whole table, grouped by payment type with sum and average."]])
+P(f"Filter and count queries read only their partition folders, which mimics catalog partition pruning. Their "
+  f"partitions are drawn from a 14-day hot set with a Zipf distribution (s = {w['zipf_s']}) whose rank order is "
+  f"shuffled once per seed; {int(w['p_background']*100)}% of them are background queries drawn uniformly over all "
+  f"60 dates. The stable scenario uses the hot set {w['hot_before'][0]} … {w['hot_before'][1]} throughout. In the "
+  f"shifting scenario the hot set moves to {w['hot_after'][0]} … {w['hot_after'][1]} from cycle 8 on. The whole "
+  "schedule is generated up front and saved, so every method with the same seed runs exactly the same queries. "
+  "Every query builds a new DataFrame and nothing is cached; each query type runs twice before cycle 0 as an "
+  "unlogged warm-up.")
+H2("Cost model")
+P("From the RQ1 microbenchmarks (Section 3.1) we fitted, by least squares, one linear model per query type and one "
+  "for compaction:")
+equation("T = a + b · n_files + c · MB")
+P("where n_files and MB are the number of files and megabytes the query reads (summed over its partitions), or the "
+  "partition being compacted. MB was dropped (c = 0) where it did not vary independently of n_files in the "
+  "benchmark. The policy uses two derived quantities: Δ_t(k) = b_t · k, the predicted seconds saved per query of type "
+  "t when k files are removed, and the predicted compaction cost of a partition.")
+H2("Compared methods")
+bullets([[("No compaction: ", "b"), "never compacts (lower bound on compaction time)."],
+         [("Compact all: ", "b"), "compacts every partition that has more files than its target, every cycle, with "
+                                  "no budget (unbudgeted reference)."],
+         [("File-count rule: ", "b"), f"candidates are partitions with more than N = {pol['filecount']['n_threshold']} "
+                                      "files, most files first, admitted while their predicted cost fits the budget."],
+         [("Ours (budget-aware): ", "b"), "described below; it uses the same budget and executor as the file-count rule."]])
+P(f"Our policy keeps an access rate per (partition, query type), and one for full scans, updated after every cycle "
+  f"with exponential decay λ = {pol['ours']['decay']}: rate ← λ·rate + (1 − λ)·count. For each partition p with "
+  f"k = n_files − target files > 0 it computes the expected benefit over a horizon of H = {pol['ours']['horizon']} "
+  f"cycles and skips p if the benefit is not larger than θ = {pol['ours']['threshold']} times the predicted cost. "
+  "The remaining partitions are ranked by benefit / cost and admitted greedily while their predicted cost fits the "
+  "budget (the same function the file-count rule uses):")
+code_block(["after each cycle:  rate ← λ·rate + (1−λ)·count            # (a) recency",
+            "for each partition p with k = n_files(p) − target(p) > 0:",
+            "  gain = rate(scan)·Δscan(k)",
+            "       + Σ t∈{filter,count} rate(p,t)·Δt(k)       # (b) query type",
+            "  benefit = H · gain",
+            "  cost = predicted_compaction_cost(p)",
+            "  if benefit ≤ θ·cost: skip p (not_worth_it)      # (c) skip",
+            "rank the rest by benefit/cost;",
+            "admit greedily while Σ predicted cost ≤ available budget"])
+P("Features (a), (b) and (c) are marked with these labels in src/policies/budget_aware.py. Every decision is logged "
+  "with its reason (selected because it fits the budget, skipped because it is over budget, or skipped as not worth "
+  "it), which gives direct evidence of when the policy chose not to compact.")
+H2("Budget definition")
+P([("Budget definition (soft budget on actual time). ", "b"),
+   "Each cycle a budgeted method may start a compaction only if its actual seconds spent so far plus the predicted "
+   "cost fit in the available budget. A running compaction cannot be cut off halfway, so a misprediction can "
+   "overshoot; the overshoot is carried as debt and reduces the following cycles' budget until repaid: "
+   "debt ← max(0, debt + spent − B) and available = max(0, B − debt). Unused budget is not saved for later cycles. "
+   "Both budgeted methods use this same function, so they are treated identically."])
+P(f"The budget is B = {bud['fractions_main'][0]} × C_all, where C_all is compact-all's mean compaction time per "
+  f"compacting cycle, measured in a pilot run on the benchmark machine (stable workload, seed 1): "
+  f"C_all = {bud['c_all_per_cycle']:.2f} s, so B = {bud['fractions_main'][0] * bud['c_all_per_cycle']:.2f} s per "
+  "cycle. In the runs this allowed about 1.7 compactions per cycle (a partition costs 0.3–0.8 s to compact), so "
+  "the budget forces a real choice among the partitions that are being re-fragmented.")
+P(f"The policy parameters were tuned lightly on the pilot seeds only: λ ∈ {{0.5, 0.7, 0.9}} × H ∈ {{2, 3, 4}}, both "
+  f"workloads, choosing the lowest mean J. The best settings were within about 1% of each other; we froze "
+  f"λ = {pol['ours']['decay']}, H = {pol['ours']['horizon']}, θ = {pol['ours']['threshold']} before any evaluation "
+  "run, and nothing was changed afterwards. Short horizons (H = 2) were clearly worse, by up to 16% in J.")
+H2("Metrics and statistics")
+bullets([[("Total cost J, ", "b"), "total query time and total compaction time per run."],
+         [("Post-shift cost (RQ3, primary): ", "b"), "query time, compaction time and J summed over cycles ≥ 8."],
+         [("Time to target (RQ3): ", "b"), "cycles after the shift until a method's per-cycle query time stays at or "
+          "below 1.1 × compact-all's mean per-cycle query time over the last 3 cycles (same seed) for 3 consecutive "
+          "cycles; reported as \"not reached\" if no complete window qualifies."],
+         [("Budget share on the new hot set (RQ3): ", "b"), "share of post-shift compaction seconds spent on the new hot partitions."],
+         [("Compaction without subsequent targeted access: ", "b"), "compaction seconds on partitions that no filter or "
+          "count query touches in the next 3 cycles. Full scans still read these partitions, so this is an upper "
+          "bound on wasted compaction, not proof of waste."],
+         [("Budget accounting: ", "b"), "budget per cycle, cycles that overshot, largest overshoot and final unpaid debt."]])
+P(f"Each configuration was run with 5 evaluation seeds ({', '.join(map(str, cfg['seeds']['eval']))}); pilot seeds "
+  f"({', '.join(map(str, cfg['seeds']['pilot']))}) were used only for calibration. We report the mean and a 95% "
+  "confidence interval from the t-distribution (df = 4). Because methods with the same seed share the same "
+  "workload and ingestion plan, ours and the file-count rule are compared with paired per-seed differences "
+  "(and a paired t-test, n = 5). Method order was shuffled per seed, and every run used a fresh Spark process.")
+H2("Hardware, software and validation of the implementation")
+P("All timings come from one machine: an Intel Core i5-12450H laptop (12 logical cores, 15.7 GB RAM, NVMe SSD), "
+  "Windows 11, Java 17.0.10, Python 3.11.18 and PySpark 3.5.10 in local mode with 4 cores, a 4 GB driver and 8 "
+  "shuffle partitions. Timings from different machines were never compared.")
+P("The implementation was checked with 44 automated tests: compaction preserves row counts and sums and leaves no "
+  "temporary folders; a simulated crash between the folder renames is recovered; ingestion only touches the target "
+  "dates; the filter query matches an independent pandas computation; the query mix and the hot-set shift behave "
+  "as configured; the budget is never exceeded by more than one compaction and the debt example (B = 10 s, spends "
+  "25, 0, 0 → available 10, 0, 5) is reproduced; each policy feature changes the decisions in a constructed case; "
+  "and the analysis scripts reproduce known answers on hand-built logs. End-to-end smoke runs of all methods in "
+  "both scenarios passed every check, including final table row count = base rows + ingested rows.")
+
+# ---------------------------------------------------------------- 3 Results
+H1("Results")
+H2("RQ1: cost of small files and of compaction")
+if RQ1 and CM:
+    sd, med = RQ1["slowdown_200_vs_1"], RQ1["median_seconds"]
+    P("Query microbenchmark: six median-size partitions were rewritten to f ∈ {1, 5, 10, 25, 50, 100, 200, 400} "
+      "files and each filter and count query was timed 5 times after one warm-up; for full scans all 60 partitions "
+      "were rewritten to f ∈ {1, 10, 50, 100, 200} files. Compaction microbenchmark: the smallest, median and "
+      "largest partition were fragmented to f ∈ {10, 50, 100, 200, 400} files and compacted 5 times each.")
+    figure("rq1_query_time.png", "Query time vs files per partition (median and interquartile range over repetitions; "
+           "log–log). Full scans read 60 × f files in total; filter and count read one partition.", 5.6)
+    table(["Query type", "T(f = 1), s", "T(f = 200), s", "Slowdown"],
+          [[q.replace("_", " "), f(med[q]["1"], 3), f(med[q]["200"], 3), f"{sd[q]:.1f}×"] for q in ("filter", "count", "full_scan")],
+          [1.6, 1.3, 1.3, 1.1], "Median query time with 1 and with 200 files per partition.")
+    figure("rq1_compaction_time.png", "Compaction time vs number of input files (left, median of 5) and vs partition "
+           "size before compaction (right, all repetitions).", 6.2)
+    v = RQ1["validation"]
+    table(["Model", "a, s", "b, s per file", "c, s per MB", "R²", "MAPE (leave-one-f-out)"],
+          [[k.replace("_", " "), f(v[k]["coef"][0], 3), f"{v[k]['coef'][1]:.5f}",
+            f"{v[k]['coef'][2]:.4f}" if v[k]["used_mb"] else "0 (dropped)", f(v[k]["r2"], 3), f"{v[k]['mape_lofo']:.1f}%"]
+           for k in ("filter", "count", "full_scan", "compact")],
+          [1.0, 0.8, 1.1, 1.1, 0.7, 1.5], "Fitted cost model T = a + b·n_files + c·MB.")
+    cmulti = RQ1["count_multi"]
+    P(f"Fragmentation slows every query type. A single-partition filter query takes {f(med['filter']['1'], 2)} s "
+      f"with one file and {f(med['filter']['200'], 2)} s with 200 files ({sd['filter']:.1f}× slower); count queries "
+      f"slow down {sd['count']:.1f}×. Full scans suffer most, because they open 60 × f files: from "
+      f"{f(med['full_scan']['1'], 2)} s to {f(med['full_scan']['200'], 1)} s ({sd['full_scan']:.0f}×). Below about "
+      "10 files per partition the single-partition queries are flat at about 0.1 s, where Spark's fixed per-query "
+      "overhead dominates. Compaction itself costs about 0.3 s for a partition with 10 files and grows roughly "
+      "linearly to about 1.5 s for 400 files; it depends on the number of input files much more than on the "
+      "partition's size, since all partitions here are only a few megabytes.")
+    P(f"The linear model fits well (R² ≥ {min(v[k]['r2'] for k in v):.2f}). Leaving out one file count at a time, it "
+      f"predicts the held-out setting within {min(v[k]['mape_lofo'] for k in v):.0f}–{max(v[k]['mape_lofo'] for k in v):.0f}% "
+      f"(mean absolute percentage error), and compaction cost within {v['compact']['mape_lofo']:.0f}%, well inside "
+      f"the 30% we required for driving the budget. It also transfers to count queries over 2 and 3 partitions, which "
+      f"were not used for fitting (errors of {cmulti['count_2']['mape']:.0f}% and {cmulti['count_3']['mape']:.0f}%). "
+      "Contrary to the concern that compaction may not help full scans [2], every per-file coefficient is positive "
+      "here, including the full scan's, so on this setup compaction helps all three query types; query type still "
+      "matters because the saving per query differs, and a full scan is affected by every partition.")
+    nz = RQ1["noise"]
+    P(f"Repeated measurements varied by a median of {nz['query_cv_median']*100:.0f}% (queries) and "
+      f"{nz['compact_cv_median']*100:.0f}% (compaction), coefficient of variation over 5 repetitions. Because the "
+      f"smallest filter/count slowdown ({min(sd['filter'], sd['count']):.1f}×) was far above the 1.5× threshold we set "
+      "in advance, fragmentation in the main experiment is large enough to measure, and the planned setup was kept.")
+    P([("Answer to RQ1. ", "b"),
+       f"Small files slow Spark queries substantially: about {sd['filter']:.0f}× for single-partition queries and "
+       f"{sd['full_scan']:.0f}× for full scans at 200 files per partition. Compaction costs roughly 0.3–1.5 s per "
+       "partition, growing with the number of files, and both costs are predicted accurately by a linear model in "
+       "the number of files."])
+else:
+    TODO("RQ1 results (run python -m analysis.rq1)")
+
+H2("RQ2: partition choice at equal budget (stable workload)")
+if RQ2 and os.path.exists("results/summary_methods.csv"):
+    SM = pd.read_csv("results/summary_methods.csv")
+    RUNS = pd.read_csv("results/summary_runs.csv")
+    NAMES = {"none": "No compaction", "all": "Compact all", "filecount": "File-count rule", "ours": "Ours"}
+
+    def pm(m, c, nd=1):
+        return f"{m:.{nd}f} ± {c:.{nd}f}"
+
+    rows = []
+    for m in ["none", "all", "filecount", "ours"]:
+        r = SM[(SM.scenario == "stable") & (SM.method == m)].iloc[0]
+        rows.append([NAMES[m], pm(r.J_mean, r.J_ci95), pm(r.Q_mean, r.Q_ci95), pm(r.C_mean, r.C_ci95),
+                     f"{r.n_compactions:.0f}"])
+    table(["Method", "J, s", "Query time, s", "Compaction time, s", "Compactions"], rows, [1.4, 1.3, 1.3, 1.4, 1.0],
+          "Stable workload, B = 0.25 × C_all (budgeted methods only): mean ± 95% CI over 5 seeds.")
+    figure("rq2_stable_per_cycle.png", "Per-cycle query time on the stable workload (mean and 95% CI over 5 seeds).")
+    st = {m: SM[(SM.scenario == "stable") & (SM.method == m)].iloc[0] for m in NAMES}
+    dJ, dQ = RQ2["ours_minus_filecount"]["J"], RQ2["ours_minus_filecount"]["query_s"]
+    da = RQ2["ours_minus_all_J"]
+    pct = RQ2["ours_vs_all_pct"]
+    ba = RQ2["budget_accounting"]
+    P(f"Both budgeted methods spend almost exactly their budget ({st['ours'].C_mean:.1f} s and "
+      f"{st['filecount'].C_mean:.1f} s of compaction over 15 compacting cycles, against B = "
+      f"{st['ours'].budget_per_cycle_s:.2f} s per cycle) and both reduce J by about "
+      f"{(1 - st['ours'].J_mean / st['none'].J_mean) * 100:.0f}% compared with no compaction. Between them there is no "
+      f"measurable difference: the paired per-seed difference ours − file-count is {dJ['mean_diff']:+.1f} ± "
+      f"{dJ['ci95']:.1f} s in J (p = {dJ['p']:.2f}) and {dQ['mean_diff']:+.1f} ± {dQ['ci95']:.1f} s in query time "
+      f"(p = {dQ['p']:.2f}). Compact-all is far better than both: its J is {da['mean_diff']:.0f} ± {da['ci95']:.0f} s "
+      f"lower than ours (p < 0.001). Ours needs only {pct['compaction_time']:.0f}% of compact-all's compaction "
+      f"time, but its query time is {pct['query_time']:.0f}% of compact-all's, i.e. about three times higher.")
+    P("Figure 3 shows why. In cycle 0 compact-all rewrites all 60 fragmented partitions at once; after that every "
+      "query reads compacted data and each cycle only the newly ingested partitions are rewritten. The budgeted "
+      "methods can afford about 1.7 compactions per cycle, so most of the table stays fragmented for the whole run. "
+      "Full scans read every partition, so they dominate query time: "
+      f"{RQ2_SCAN_SHARE['ours'] * 100:.0f}% of ours' query time and {RQ2_SCAN_SHARE['all'] * 100:.0f}% of "
+      "compact-all's are full scans, although they are only 15% of the queries. A full scan benefits from compacting "
+      "any partition, and most from the partitions with the most files, which is exactly the file-count rule's "
+      "ordering; the policy's knowledge of which partitions filter and count queries touch therefore adds little.")
+    P(f"The budget was respected. The file-count rule never overshot; ours overshot in "
+      f"{ba['ours']['n_overshoot_mean']:.1f} cycles per run on average, by at most "
+      f"{ba['ours']['max_overshoot_s_max']:.2f} s, and both ended every run without unpaid debt.")
+    P([("Answer to RQ2. ", "b"),
+       f"With the same budget, our policy does not choose measurably better partitions than the file-count rule on "
+       f"the stable workload (J {st['ours'].J_mean:.0f} vs {st['filecount'].J_mean:.0f} s, paired difference "
+       f"{dJ['mean_diff']:+.1f} ± {dJ['ci95']:.1f} s, p = {dJ['p']:.2f}). Both cut J by about a quarter compared with "
+       f"no compaction while staying within the budget, but at B = 0.25 × C_all neither comes close to compacting "
+       f"everything, whose J is {st['all'].J_mean:.0f} s."])
+
+    H2("RQ3: adaptation after the workload shift")
+    figure("rq3_shift_per_cycle.png", "Per-cycle query time on the shifting workload (mean and 95% CI over 5 seeds); the hot set "
+           "moves at cycle 8 (vertical line).")
+    R3 = pd.read_csv(RQ3).set_index("method")
+    rows = []
+    for m in ["none", "all", "filecount", "ours"]:
+        r = R3.loc[m]
+        share = "–" if pd.isna(r.new_hot_share_mean) else pm(r.new_hot_share_mean * 100, r.new_hot_share_ci95 * 100, 0) + "%"
+        ttt = "not reached (0/5)" if pd.isna(r.time_to_target_mean) else f"{r.time_to_target_mean:.1f} ({r.reached})"
+        rows.append([NAMES[m], pm(r.post_J_mean, r.post_J_ci95), pm(r.post_query_s_mean, r.post_query_s_ci95),
+                     pm(r.post_compact_s_mean, r.post_compact_s_ci95), ttt, share,
+                     pm(r.untargeted_compact_s_mean, r.untargeted_compact_s_ci95)])
+    table(["Method", "Post-shift J, s", "Query, s", "Compaction, s", "Time to target, cycles", "Share on new hot set",
+           "Compaction without targeted access, s"], rows, [1.0, 0.95, 0.95, 0.95, 1.0, 0.9, 1.05],
+          "Shifting workload, cycles ≥ 8 (mean ± 95% CI over 5 seeds). Compact-all is the reference for time to target, "
+          "so its value is trivially reached.")
+    o, fc, al = R3.loc["ours"], R3.loc["filecount"], R3.loc["all"]
+    P(f"After the shift our policy redirects its budget to the new hot partitions: "
+      f"{o.new_hot_share_mean * 100:.0f}% of its post-shift compaction time goes to them, against "
+      f"{fc.new_hot_share_mean * 100:.0f}% for the file-count rule (paired difference "
+      f"{SHIFT['share']['d'] * 100:+.0f} percentage points, p = {SHIFT['share']['p']:.3f}). It also spends about half "
+      f"as much compaction on partitions that no filter or count query touches in the next 3 cycles "
+      f"({o.untargeted_compact_s_mean:.1f} vs {fc.untargeted_compact_s_mean:.1f} s). This adaptation, however, "
+      f"shows up only weakly in the cost: post-shift J is {o.post_J_mean:.1f} vs {fc.post_J_mean:.1f} s (paired "
+      f"difference {SHIFT['post']['d']:+.1f} s, p = {SHIFT['post']['p']:.2f}) and total J over the whole run "
+      f"{SHIFT['J']['ours']:.0f} vs {SHIFT['J']['filecount']:.0f} s (paired difference {SHIFT['J']['d']:+.1f} s, "
+      f"p = {SHIFT['J']['p']:.2f}). Ours' post-shift cost is more stable across seeds (CI ± {o.post_J_ci95:.1f} vs "
+      f"± {fc.post_J_ci95:.1f} s). Neither budgeted method reaches the target of 1.1 × compact-all's per-cycle query "
+      f"time, because the full scans over the still-fragmented rest of the table keep their query time about three "
+      f"times higher (post-shift query time {o.post_query_s_mean:.0f} s vs {al.post_query_s_mean:.0f} s).")
+    P([("Answer to RQ3. ", "b"),
+       f"The policy adapts quickly and clearly in what it compacts: within the first cycles after the shift it moves "
+       f"about half its budget to the new hot set and wastes less compaction on partitions that are not queried. "
+       f"This makes it slightly cheaper and more predictable than the file-count rule after the shift, but the "
+       f"difference ({SHIFT['post']['d']:+.1f} s post-shift) is not statistically significant with 5 seeds, and "
+       f"neither budgeted method approaches compact-all at this budget."])
+else:
+    TODO("RQ2 and RQ3 results (run python -m analysis.make_all)")
+
+H2("Discussion")
+H3("When not to compact")
+if DEC is not None:
+    P(f"The decision logs show that the policy often decides not to compact. Per cycle it considered about "
+      f"{DEC['per_cycle']:.0f} fragmented partitions; it skipped about {DEC['nw_per_cycle']:.0f} of them as not worth "
+      f"it ({DEC['nw_share'] * 100:.0f}% of all decisions), compacted {DEC['ours_comp']:.1f}, and the rest did not fit "
+      f"the budget. The skipped partitions are those with few extra files or with a low recent access rate, where "
+      f"H = {pol['ours']['horizon']} cycles of expected saving do not repay the compaction cost; the file-count rule "
+      f"has no such test and its candidates are only ever rejected for lack of budget. The pilot tuning points the "
+      f"same way: with a short horizon (H = 2) the policy skips too much and J rose by up to 16%, so here declining to "
+      f"compact is useful only when it does not starve the full scans. The untargeted-compaction metric shows the "
+      f"intended effect: compact-all spends {R3.loc['all'].untargeted_compact_s_mean:.0f} s after the shift on "
+      f"partitions that filter and count queries do not touch, the file-count rule "
+      f"{R3.loc['filecount'].untargeted_compact_s_mean:.1f} s and ours {R3.loc['ours'].untargeted_compact_s_mean:.1f} s. "
+      f"In this workload, though, that saving is small compared with the full-scan slowdown, so compacting "
+      f"everything once was the cheapest strategy overall: the clearest case for not compacting is a partition that "
+      f"is neither scanned nor filtered, and our full-scan-heavy mix had none.")
+else:
+    TODO("Decision-log analysis")
+H3("Relation to previous work")
+P("AutoComp [1] automates when and what to compact but does not weigh how often data is read; Smart Compaction [2] "
+  "predicts the utility of compaction from table metadata alone; PTO [3] uses the workload to optimise the table "
+  "layout. Our policy sits between these: like [2] it estimates whether compaction pays off, but from measured "
+  "query costs and the recent workload, and unlike [1] and [3] it decides per partition under an explicit, shared "
+  "time budget.")
+H3("Limitations")
+bullets(["Single machine and Spark local mode with a small table (122 MB): on a cluster or object storage the per-file "
+         "overhead is larger, so the benefit of compaction, and of choosing well, is probably understated here.",
+         "Plain Parquet with our own compaction routine rather than Delta Lake or Iceberg OPTIMIZE; transaction-log "
+         "overheads of those systems are not included.",
+         "Operating-system page cache: freshly written files may still be in memory, which can favour methods that "
+         "compact more data. We did not measure this effect separately.",
+         "Five evaluation seeds and one budget level (B = 0.25 × C_all): differences of a few seconds between the budgeted "
+         "methods cannot be resolved, and a larger budget may change the ranking.",
+         "Synthetic workload (Zipf hot set with one abrupt shift) and a linear cost model fitted once before the runs; "
+         "gradual drift or very different query mixes may behave differently.",
+         "Soft budget: a running compaction cannot be stopped, so single cycles can exceed B; overshoot is repaid "
+         "from later cycles and reported, and a run can end with unpaid debt.",
+         "Windows file locking occasionally delayed a folder rename; the retries are inside the timed region and "
+         "were counted for every run."])
+
+# ---------------------------------------------------------------- 4 Conclusion
+H1("Conclusion")
+P("Small files make Spark queries on Parquet several times slower (3× for single-partition queries and 34× for full "
+  "scans at 200 files per partition), and both query and compaction cost are predicted well by a linear model in the "
+  "number of files (RQ1). Using that model, our budget-aware policy chooses partitions by recency-weighted, "
+  "per-query-type benefit and skips compactions that do not pay off. Under a budget of a quarter of compact-all's "
+  "compaction time it stays within the budget and reduces total cost by about 23% compared with no compaction, but "
+  "it is statistically tied with a simple file-count rule on a stable workload (RQ2). After a workload shift it "
+  "adapts clearly, spending about half its budget on the new hot partitions instead of about a tenth, yet the gain "
+  "in cost is small and not significant with 5 seeds (RQ3).")
+P("The expected result therefore held only in part. The policy behaves as designed, but query performance close to "
+  "compact-all was not reached: with full scans making up three quarters of query time, every fragmented partition "
+  "slows the workload down, and compacting everything once, at the start, was the cheapest strategy overall. "
+  "Choosing carefully which partitions not to compact pays off when large parts of the table are rarely read; on a "
+  "table that is scanned in full regularly, a budget this small is the main limitation, not the choice of "
+  "partitions.")
+P([("Future work. ", "b"),
+   "A horizon that accounts for re-fragmentation (partitions that are re-ingested every cycle lose their benefit "
+   "faster), gradual workload drift, experiments on a cluster and on object storage, and integration with Delta Lake "
+   "or Iceberg compaction."])
+
+# ---------------------------------------------------------------- References
+H1("References", numbered=False)
+refs = ["A. Gruenheid et al., \"AutoComp: Automated Data Compaction for Log-Structured Tables in Data Lakes,\" in Proc. ACM SIGMOD, 2025.",
+        "\"Smart Compaction: Predicting Compaction Utility from Lakehouse Table Metadata,\" arXiv:2608.08639, 2026.",
+        "V. V. Meduri, D. Kreismann, R. Barber and B. Reinwald, \"PTO: A Workload-driven Predictive Table Optimizer for Lakehouse Systems,\" in Proc. ACM SIGMOD, 2026.",
+        "M. Zaharia et al., \"Apache Spark: A Unified Engine for Big Data Processing,\" Communications of the ACM, vol. 59, no. 11, pp. 56–65, 2016.",
+        "Apache Software Foundation, \"Apache Parquet.\" [Online]. Available: https://parquet.apache.org/ (accessed 10 Dec. 2026).",
+        "NYC Taxi & Limousine Commission, \"TLC Trip Record Data.\" [Online]. Available: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page (accessed 10 Dec. 2026)."]
+for i, r in enumerate(refs, 1):
+    p = P(f"[{i}] {r}", align="left")
+    p.paragraph_format.left_indent = Inches(0.35); p.paragraph_format.first_line_indent = Inches(-0.35)
+P([("Code and data availability. ", "b"),
+   "All code, configurations, event logs and analysis scripts: https://github.com/rasadli/when-not-to-compact"], align="left")
+
+doc.save(OUT)
+print("wrote", OUT, "| figures:", fig_no[0], "tables:", tab_no[0])
