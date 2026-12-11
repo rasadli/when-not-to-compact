@@ -1,0 +1,7 @@
+extends: configs/base.yaml
+# Smoke test (6.2): tiny run, temporary budget. Never used for evaluation.
+workload:
+  n_cycles: 2
+  queries_per_cycle: 4
+budget:
+  c_all_per_cycle: 30

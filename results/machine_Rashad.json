@@ -7,5 +7,6 @@
   "pyspark": "3.5.10",
   "java": "openjdk version \"17.0.10\" 2024-01-16",
   "ram_gb": 15.7,
-  "disk": "NVMe SSD (512 GB, ~58 GB free at setup)"
+  "disk": "NVMe SSD (512 GB, ~58 GB free at setup)",
+  "cpu_name": "12th Gen Intel(R) Core(TM) i5-12450H"
 }

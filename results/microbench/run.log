@@ -1,0 +1,34 @@
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+partitions: {'smallest': '2024-02-13', 'median': '2024-01-04', 'largest': '2024-02-29'}
+f=10 done (16s)
+f=50 done (36s)
+f=100 done (66s)
+f=200 done (120s)
+f=400 done (206s)
+total 206s; file-lock retries: {'count': 2, 'seconds': 0.1}
+ERROR: The process with PID 10712 (child process of PID 25624) could not be terminated.
+Reason: There is no running instance of the task.
+SUCCESS: The process with PID 25624 (child process of PID 28920) has been terminated.
+SUCCESS: The process with PID 28920 (child process of PID 27220) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+partitions: ['2024-01-04', '2024-01-05', '2024-01-30', '2024-01-31', '2024-02-06', '2024-02-07']
+single-partition f=1 done (19s)
+single-partition f=5 done (29s)
+single-partition f=10 done (39s)
+single-partition f=25 done (53s)
+single-partition f=50 done (78s)
+single-partition f=100 done (102s)
+single-partition f=200 done (165s)
+single-partition f=400 done (233s)
+full scan f=1 done (259s)
+full scan f=10 done (284s)
+full scan f=50 done (363s)
+full scan f=100 done (499s)
+26/12/10 22:30:13 WARN SharedInMemoryCache: Evicting cached table partition metadata from memory due to size constraints (spark.sql.hive.filesourcePartitionFileCacheSize = 262144000 bytes). This may impact query planning performance.
+full scan f=200 done (765s)
+total 767s; file-lock retries: {'count': 4, 'seconds': 0.25}
+SUCCESS: The process with PID 19464 (child process of PID 384) has been terminated.
+SUCCESS: The process with PID 384 (child process of PID 25724) has been terminated.
+SUCCESS: The process with PID 25724 (child process of PID 15304) has been terminated.

@@ -1,0 +1,3 @@
+extends: configs/shift.yaml
+policies:
+  ours: {decay: 0.9, horizon: 2, threshold: 1.0}

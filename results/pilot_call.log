@@ -1,0 +1,8 @@
+[1/1] RUN all seed=1 b=0.0 (0s into batch)
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_all_b0.0_s1_ce0cd490a in 161s
+batch done in 172s; failed: none
+SUCCESS: The process with PID 5568 (child process of PID 32764) has been terminated.
+SUCCESS: The process with PID 32764 (child process of PID 27784) has been terminated.
+SUCCESS: The process with PID 27784 (child process of PID 26096) has been terminated.

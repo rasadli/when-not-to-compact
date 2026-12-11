@@ -1,0 +1,106 @@
+{
+  "run_id": "stable_ours_b0.25_s102_c0a6016e1",
+  "scenario": "stable",
+  "method": "ours",
+  "seed": 102,
+  "budget_frac": 0.25,
+  "budget_s": 0.92525,
+  "machine": "Rashad",
+  "git": "4a74157a97a2d80c96a2f3182f2d40b8bc13bb4b",
+  "git_dirty": true,
+  "start": "2026-12-11 02:24:53",
+  "config": {
+    "data": {
+      "months": [
+        [
+          2024,
+          1
+        ],
+        [
+          2024,
+          2
+        ]
+      ],
+      "raw_dir": "data/raw",
+      "clean": "data/staging/clean",
+      "base": "data/staging/base",
+      "holdout": "data/staging/holdout",
+      "snapshot": "data/snapshots/initial",
+      "split_seed": 42,
+      "base_fraction": 0.7
+    },
+    "table": {
+      "initial_rows_per_file": 2000,
+      "ingest_rows_per_file": 200,
+      "target_file_mb": 128
+    },
+    "workload": {
+      "n_cycles": 16,
+      "queries_per_cycle": 20,
+      "mix": {
+        "filter": 0.5,
+        "count": 0.35,
+        "full_scan": 0.15
+      },
+      "zipf_s": 1.1,
+      "p_background": 0.1,
+      "hot_before": [
+        "2024-02-16",
+        "2024-02-29"
+      ],
+      "hot_after": [
+        "2024-01-08",
+        "2024-01-21"
+      ],
+      "shift_cycle": null,
+      "ingest_recent": 7,
+      "ingest_random": 3
+    },
+    "budget": {
+      "fractions_main": [
+        0.25
+      ],
+      "fractions_sweep": [
+        0.1,
+        0.5
+      ],
+      "c_all_per_cycle": 3.701
+    },
+    "policies": {
+      "filecount": {
+        "n_threshold": 20
+      },
+      "ours": {
+        "decay": 0.5,
+        "horizon": 4,
+        "threshold": 1.0
+      }
+    },
+    "spark": {
+      "cores": 4,
+      "driver_mem": "4g"
+    },
+    "seeds": {
+      "pilot": [
+        1,
+        2
+      ],
+      "eval": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ]
+    },
+    "cost_model": "results/cost_model.json"
+  },
+  "final_debt": 0.0,
+  "ingested_rows": 319721,
+  "wall_seconds": 279.3759879999998,
+  "file_lock_retries": {
+    "count": 0,
+    "seconds": 0.0
+  },
+  "end": "2026-12-11 02:29:33"
+}

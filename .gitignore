@@ -1,5 +1,5 @@
 data/
-results/raw/**/table
+results/**/table
 spark-warehouse/
 metastore_db/
 __pycache__/
