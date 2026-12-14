@@ -1,0 +1,481 @@
+== scalability Mon Dec 14 14:53:20 AST 2026
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+local[1] main: 60 partitions, 122.3 MB; single-partition queries on ['2024-01-04', '2024-01-31', '2024-02-07']
+  single-partition f=1 (13s)
+  single-partition f=50 (29s)
+  single-partition f=200 (77s)
+  full scan f=1 (116s)
+  full scan f=50 (266s)
+  full scan f=200 (822s)
+  compaction (879s)
+local[1] main total 879s; file-lock retries: {'count': 0, 'seconds': 0.0}
+SUCCESS: The process with PID 28644 (child process of PID 10696) has been terminated.
+SUCCESS: The process with PID 10696 (child process of PID 14580) has been terminated.
+SUCCESS: The process with PID 14580 (child process of PID 16804) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+local[2] main: 60 partitions, 122.3 MB; single-partition queries on ['2024-01-04', '2024-01-31', '2024-02-07']
+  single-partition f=1 (13s)
+  single-partition f=50 (24s)
+  single-partition f=200 (53s)
+  full scan f=1 (84s)
+  full scan f=50 (186s)
+  full scan f=200 (494s)
+  compaction (519s)
+local[2] main total 521s; file-lock retries: {'count': 0, 'seconds': 0.0}
+SUCCESS: The process with PID 22672 (child process of PID 26856) has been terminated.
+SUCCESS: The process with PID 26856 (child process of PID 25008) has been terminated.
+SUCCESS: The process with PID 25008 (child process of PID 16700) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+local[4] main: 60 partitions, 122.3 MB; single-partition queries on ['2024-01-04', '2024-01-31', '2024-02-07']
+  single-partition f=1 (9s)
+  single-partition f=50 (17s)
+  single-partition f=200 (33s)
+  full scan f=1 (51s)
+  full scan f=50 (105s)
+  full scan f=200 (318s)
+  compaction (347s)
+local[4] main total 348s; file-lock retries: {'count': 0, 'seconds': 0.0}
+SUCCESS: The process with PID 24968 (child process of PID 5512) has been terminated.
+SUCCESS: The process with PID 5512 (child process of PID 13800) has been terminated.
+SUCCESS: The process with PID 13800 (child process of PID 28372) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+local[8] main: 60 partitions, 122.3 MB; single-partition queries on ['2024-01-04', '2024-01-31', '2024-02-07']
+  single-partition f=1 (12s)
+  single-partition f=50 (21s)
+  single-partition f=200 (41s)
+  full scan f=1 (67s)
+  full scan f=50 (133s)
+  full scan f=200 (378s)
+  compaction (409s)
+local[8] main total 410s; file-lock retries: {'count': 0, 'seconds': 0.0}
+== budget sweep Mon Dec 14 15:30:35 AST 2026
+SUCCESS: The process with PID 17544 (child process of PID 6428) has been terminated.
+SUCCESS: The process with PID 6428 (child process of PID 26472) has been terminated.
+SUCCESS: The process with PID 26472 (child process of PID 28616) has been terminated.
+[1/20] RUN ours seed=101 b=0.1 (0s into batch)
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.1_s101_c0a6016e1 in 337s
+[2/20] RUN ours seed=101 b=0.5 (347s into batch)
+SUCCESS: The process with PID 2004 (child process of PID 5520) has been terminated.
+SUCCESS: The process with PID 5520 (child process of PID 18564) has been terminated.
+SUCCESS: The process with PID 18564 (child process of PID 26920) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.5_s101_c0a6016e1 in 264s
+[3/20] RUN filecount seed=101 b=0.1 (621s into batch)
+SUCCESS: The process with PID 6732 (child process of PID 14600) has been terminated.
+SUCCESS: The process with PID 14600 (child process of PID 26040) has been terminated.
+SUCCESS: The process with PID 26040 (child process of PID 6272) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.1_s101_c0a6016e1 in 346s
+[4/20] RUN filecount seed=101 b=0.5 (977s into batch)
+SUCCESS: The process with PID 27840 (child process of PID 25640) has been terminated.
+SUCCESS: The process with PID 25640 (child process of PID 15916) has been terminated.
+SUCCESS: The process with PID 15916 (child process of PID 8200) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.5_s101_c0a6016e1 in 270s
+[5/20] RUN ours seed=102 b=0.1 (1255s into batch)
+SUCCESS: The process with PID 7772 (child process of PID 13860) has been terminated.
+SUCCESS: The process with PID 13860 (child process of PID 14196) has been terminated.
+SUCCESS: The process with PID 14196 (child process of PID 22592) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.1_s102_c0a6016e1 in 275s
+[6/20] RUN ours seed=102 b=0.5 (1541s into batch)
+SUCCESS: The process with PID 28548 (child process of PID 10720) has been terminated.
+SUCCESS: The process with PID 10720 (child process of PID 14152) has been terminated.
+SUCCESS: The process with PID 14152 (child process of PID 25064) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.5_s102_c0a6016e1 in 223s
+[7/20] RUN filecount seed=102 b=0.1 (1772s into batch)
+SUCCESS: The process with PID 9840 (child process of PID 17996) has been terminated.
+SUCCESS: The process with PID 17996 (child process of PID 27516) has been terminated.
+SUCCESS: The process with PID 27516 (child process of PID 10568) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.1_s102_c0a6016e1 in 362s
+[8/20] RUN filecount seed=102 b=0.5 (2146s into batch)
+SUCCESS: The process with PID 14160 (child process of PID 19620) has been terminated.
+SUCCESS: The process with PID 19620 (child process of PID 11448) has been terminated.
+SUCCESS: The process with PID 11448 (child process of PID 17088) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.5_s102_c0a6016e1 in 265s
+[9/20] RUN filecount seed=103 b=0.1 (2420s into batch)
+SUCCESS: The process with PID 10096 (child process of PID 12036) has been terminated.
+SUCCESS: The process with PID 12036 (child process of PID 26296) has been terminated.
+SUCCESS: The process with PID 26296 (child process of PID 9996) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.1_s103_c0a6016e1 in 370s
+[10/20] RUN filecount seed=103 b=0.5 (2802s into batch)
+SUCCESS: The process with PID 2952 (child process of PID 22376) has been terminated.
+SUCCESS: The process with PID 22376 (child process of PID 15804) has been terminated.
+SUCCESS: The process with PID 15804 (child process of PID 28052) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.5_s103_c0a6016e1 in 287s
+[11/20] RUN ours seed=103 b=0.1 (3099s into batch)
+SUCCESS: The process with PID 24304 (child process of PID 19908) has been terminated.
+SUCCESS: The process with PID 19908 (child process of PID 28296) has been terminated.
+SUCCESS: The process with PID 28296 (child process of PID 4348) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.1_s103_c0a6016e1 in 286s
+[12/20] RUN ours seed=103 b=0.5 (3394s into batch)
+SUCCESS: The process with PID 10648 (child process of PID 27468) has been terminated.
+SUCCESS: The process with PID 27468 (child process of PID 26864) has been terminated.
+SUCCESS: The process with PID 26864 (child process of PID 23408) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.5_s103_c0a6016e1 in 258s
+[13/20] RUN ours seed=104 b=0.1 (3660s into batch)
+SUCCESS: The process with PID 24244 (child process of PID 4680) has been terminated.
+SUCCESS: The process with PID 4680 (child process of PID 8408) has been terminated.
+SUCCESS: The process with PID 8408 (child process of PID 14080) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.1_s104_c0a6016e1 in 353s
+[14/20] RUN ours seed=104 b=0.5 (4024s into batch)
+SUCCESS: The process with PID 14344 (child process of PID 6272) has been terminated.
+SUCCESS: The process with PID 6272 (child process of PID 2952) has been terminated.
+SUCCESS: The process with PID 2952 (child process of PID 12072) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.5_s104_c0a6016e1 in 272s
+[15/20] RUN filecount seed=104 b=0.1 (4303s into batch)
+SUCCESS: The process with PID 8472 (child process of PID 23536) has been terminated.
+SUCCESS: The process with PID 23536 (child process of PID 13152) has been terminated.
+SUCCESS: The process with PID 13152 (child process of PID 16976) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.1_s104_c0a6016e1 in 357s
+[16/20] RUN filecount seed=104 b=0.5 (4675s into batch)
+SUCCESS: The process with PID 19032 (child process of PID 27276) has been terminated.
+SUCCESS: The process with PID 27276 (child process of PID 28412) has been terminated.
+SUCCESS: The process with PID 28412 (child process of PID 26488) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.5_s104_c0a6016e1 in 266s
+[17/20] RUN filecount seed=105 b=0.1 (4950s into batch)
+SUCCESS: The process with PID 22344 (child process of PID 8368) has been terminated.
+SUCCESS: The process with PID 8368 (child process of PID 25196) has been terminated.
+SUCCESS: The process with PID 25196 (child process of PID 4312) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.1_s105_c0a6016e1 in 319s
+[18/20] RUN filecount seed=105 b=0.5 (5281s into batch)
+SUCCESS: The process with PID 22340 (child process of PID 3364) has been terminated.
+SUCCESS: The process with PID 3364 (child process of PID 24880) has been terminated.
+SUCCESS: The process with PID 24880 (child process of PID 27456) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_filecount_b0.5_s105_c0a6016e1 in 238s
+[19/20] RUN ours seed=105 b=0.1 (5529s into batch)
+SUCCESS: The process with PID 6176 (child process of PID 6480) has been terminated.
+SUCCESS: The process with PID 6480 (child process of PID 25012) has been terminated.
+SUCCESS: The process with PID 25012 (child process of PID 25336) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.1_s105_c0a6016e1 in 318s
+[20/20] RUN ours seed=105 b=0.5 (5857s into batch)
+SUCCESS: The process with PID 8144 (child process of PID 19116) has been terminated.
+SUCCESS: The process with PID 19116 (child process of PID 27100) has been terminated.
+SUCCESS: The process with PID 27100 (child process of PID 18344) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done stable_ours_b0.5_s105_c0a6016e1 in 243s
+batch done in 6108s; failed: none
+SUCCESS: The process with PID 4680 (child process of PID 27688) has been terminated.
+SUCCESS: The process with PID 27688 (child process of PID 20208) has been terminated.
+SUCCESS: The process with PID 20208 (child process of PID 28184) has been terminated.
+[1/20] RUN ours seed=101 b=0.1 (0s into batch)
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.1_s101_cc5d2e018 in 317s
+[2/20] RUN ours seed=101 b=0.5 (330s into batch)
+SUCCESS: The process with PID 18992 (child process of PID 15636) has been terminated.
+SUCCESS: The process with PID 15636 (child process of PID 2560) has been terminated.
+SUCCESS: The process with PID 2560 (child process of PID 28596) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.5_s101_cc5d2e018 in 315s
+[3/20] RUN filecount seed=101 b=0.1 (654s into batch)
+SUCCESS: The process with PID 25864 (child process of PID 10660) has been terminated.
+SUCCESS: The process with PID 10660 (child process of PID 23408) has been terminated.
+SUCCESS: The process with PID 23408 (child process of PID 2892) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.1_s101_cc5d2e018 in 333s
+[4/20] RUN filecount seed=101 b=0.5 (999s into batch)
+SUCCESS: The process with PID 18356 (child process of PID 4680) has been terminated.
+SUCCESS: The process with PID 4680 (child process of PID 16240) has been terminated.
+SUCCESS: The process with PID 16240 (child process of PID 28020) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.5_s101_cc5d2e018 in 261s
+[5/20] RUN ours seed=102 b=0.1 (1268s into batch)
+SUCCESS: The process with PID 21048 (child process of PID 28132) has been terminated.
+SUCCESS: The process with PID 28132 (child process of PID 7812) has been terminated.
+SUCCESS: The process with PID 7812 (child process of PID 25168) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.1_s102_cc5d2e018 in 337s
+[6/20] RUN ours seed=102 b=0.5 (1618s into batch)
+SUCCESS: The process with PID 26748 (child process of PID 23164) has been terminated.
+SUCCESS: The process with PID 23164 (child process of PID 10024) has been terminated.
+SUCCESS: The process with PID 10024 (child process of PID 7532) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.5_s102_cc5d2e018 in 260s
+[7/20] RUN filecount seed=102 b=0.1 (1886s into batch)
+SUCCESS: The process with PID 25948 (child process of PID 28208) has been terminated.
+SUCCESS: The process with PID 28208 (child process of PID 26312) has been terminated.
+SUCCESS: The process with PID 26312 (child process of PID 22672) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.1_s102_cc5d2e018 in 336s
+[8/20] RUN filecount seed=102 b=0.5 (2235s into batch)
+SUCCESS: The process with PID 27100 (child process of PID 27568) has been terminated.
+SUCCESS: The process with PID 27568 (child process of PID 1144) has been terminated.
+SUCCESS: The process with PID 1144 (child process of PID 19452) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.5_s102_cc5d2e018 in 248s
+[9/20] RUN filecount seed=103 b=0.1 (2491s into batch)
+SUCCESS: The process with PID 1548 (child process of PID 20528) has been terminated.
+SUCCESS: The process with PID 20528 (child process of PID 19528) has been terminated.
+SUCCESS: The process with PID 19528 (child process of PID 27196) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.1_s103_cc5d2e018 in 344s
+[10/20] RUN filecount seed=103 b=0.5 (2848s into batch)
+SUCCESS: The process with PID 3864 (child process of PID 26472) has been terminated.
+SUCCESS: The process with PID 26472 (child process of PID 3884) has been terminated.
+SUCCESS: The process with PID 3884 (child process of PID 27116) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.5_s103_cc5d2e018 in 281s
+[11/20] RUN ours seed=103 b=0.1 (3137s into batch)
+SUCCESS: The process with PID 18092 (child process of PID 28372) has been terminated.
+SUCCESS: The process with PID 28372 (child process of PID 22368) has been terminated.
+SUCCESS: The process with PID 22368 (child process of PID 13912) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.1_s103_cc5d2e018 in 347s
+[12/20] RUN ours seed=103 b=0.5 (3494s into batch)
+SUCCESS: The process with PID 18792 (child process of PID 20168) has been terminated.
+SUCCESS: The process with PID 20168 (child process of PID 6068) has been terminated.
+SUCCESS: The process with PID 6068 (child process of PID 4808) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.5_s103_cc5d2e018 in 270s
+[13/20] RUN ours seed=104 b=0.1 (3772s into batch)
+SUCCESS: The process with PID 9880 (child process of PID 24092) has been terminated.
+SUCCESS: The process with PID 24092 (child process of PID 25636) has been terminated.
+SUCCESS: The process with PID 25636 (child process of PID 9840) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.1_s104_cc5d2e018 in 341s
+[14/20] RUN ours seed=104 b=0.5 (4128s into batch)
+SUCCESS: The process with PID 27964 (child process of PID 5796) has been terminated.
+SUCCESS: The process with PID 5796 (child process of PID 7328) has been terminated.
+SUCCESS: The process with PID 7328 (child process of PID 25800) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.5_s104_cc5d2e018 in 257s
+[15/20] RUN filecount seed=104 b=0.1 (4393s into batch)
+SUCCESS: The process with PID 20508 (child process of PID 5264) has been terminated.
+SUCCESS: The process with PID 5264 (child process of PID 16088) has been terminated.
+SUCCESS: The process with PID 16088 (child process of PID 19192) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.1_s104_cc5d2e018 in 335s
+[16/20] RUN filecount seed=104 b=0.5 (4739s into batch)
+SUCCESS: The process with PID 7740 (child process of PID 26676) has been terminated.
+SUCCESS: The process with PID 26676 (child process of PID 26120) has been terminated.
+SUCCESS: The process with PID 26120 (child process of PID 25616) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.5_s104_cc5d2e018 in 258s
+[17/20] RUN filecount seed=105 b=0.1 (5005s into batch)
+SUCCESS: The process with PID 28060 (child process of PID 26388) has been terminated.
+SUCCESS: The process with PID 26388 (child process of PID 14040) has been terminated.
+SUCCESS: The process with PID 14040 (child process of PID 6908) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.1_s105_cc5d2e018 in 298s
+[18/20] RUN filecount seed=105 b=0.5 (5312s into batch)
+SUCCESS: The process with PID 4380 (child process of PID 11092) has been terminated.
+SUCCESS: The process with PID 11092 (child process of PID 26340) has been terminated.
+SUCCESS: The process with PID 26340 (child process of PID 21104) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_filecount_b0.5_s105_cc5d2e018 in 233s
+[19/20] RUN ours seed=105 b=0.1 (5554s into batch)
+SUCCESS: The process with PID 3048 (child process of PID 21996) has been terminated.
+SUCCESS: The process with PID 21996 (child process of PID 28628) has been terminated.
+SUCCESS: The process with PID 28628 (child process of PID 20324) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.1_s105_cc5d2e018 in 325s
+[20/20] RUN ours seed=105 b=0.5 (5892s into batch)
+SUCCESS: The process with PID 19956 (child process of PID 26600) has been terminated.
+SUCCESS: The process with PID 26600 (child process of PID 26976) has been terminated.
+SUCCESS: The process with PID 26976 (child process of PID 18656) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_b0.5_s105_cc5d2e018 in 278s
+batch done in 6180s; failed: none
+SUCCESS: The process with PID 1492 (child process of PID 3184) has been terminated.
+SUCCESS: The process with PID 3184 (child process of PID 22632) has been terminated.
+SUCCESS: The process with PID 22632 (child process of PID 14876) has been terminated.
+stable: expected 20, complete 20
+shift: expected 20, complete 20
+== larger data Mon Dec 14 18:55:25 AST 2026
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+distinct dates: 182 min 2024-01-01 max 2024-06-30
+count       182.000000
+mean     111713.978022
+std       16415.489301
+min       67543.000000
+25%      101403.000000
+50%      111567.000000
+75%      122974.000000
+max      143801.000000
+Name: count, dtype: float64
+{'months': '2024-01..2024-06', 'rows': 20331944, 'partitions': 182, 'files': 10254, 'median_files_per_partition': 56.0, 'mb': np.float64(599.2)}
+SUCCESS: The process with PID 23500 (child process of PID 26952) has been terminated.
+SUCCESS: The process with PID 26952 (child process of PID 23856) has been terminated.
+SUCCESS: The process with PID 23856 (child process of PID 14836) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+local[4] large: 182 partitions, 599.2 MB; single-partition queries on ['2024-03-19', '2024-04-30', '2024-06-24']
+  single-partition f=1 (14s)
+  single-partition f=50 (25s)
+  single-partition f=200 (50s)
+  full scan f=1 (158s)
+  full scan f=50 (414s)
+  compaction (449s)
+local[4] large total 451s; file-lock retries: {'count': 0, 'seconds': 0.0}
+== ablations Mon Dec 14 19:05:17 AST 2026
+SUCCESS: The process with PID 1272 (child process of PID 27936) has been terminated.
+SUCCESS: The process with PID 27936 (child process of PID 8032) has been terminated.
+SUCCESS: The process with PID 8032 (child process of PID 24416) has been terminated.
+[1/15] RUN ours_notype seed=101 b=0.25 (0s into batch)
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_notype_b0.25_s101_cc5d2e018 in 320s
+[2/15] RUN ours_nodecay seed=101 b=0.25 (331s into batch)
+SUCCESS: The process with PID 19112 (child process of PID 20752) has been terminated.
+SUCCESS: The process with PID 20752 (child process of PID 1724) has been terminated.
+SUCCESS: The process with PID 1724 (child process of PID 28404) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_nodecay_b0.25_s101_cc5d2e018 in 330s
+[3/15] RUN ours_noskip seed=101 b=0.25 (674s into batch)
+SUCCESS: The process with PID 24652 (child process of PID 7460) has been terminated.
+SUCCESS: The process with PID 7460 (child process of PID 3264) has been terminated.
+SUCCESS: The process with PID 3264 (child process of PID 25280) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_noskip_b0.25_s101_cc5d2e018 in 320s
+[4/15] RUN ours_noskip seed=102 b=0.25 (1006s into batch)
+SUCCESS: The process with PID 27840 (child process of PID 19416) has been terminated.
+SUCCESS: The process with PID 19416 (child process of PID 18348) has been terminated.
+SUCCESS: The process with PID 18348 (child process of PID 18656) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_noskip_b0.25_s102_cc5d2e018 in 337s
+[5/15] RUN ours_notype seed=102 b=0.25 (1356s into batch)
+SUCCESS: The process with PID 26612 (child process of PID 23720) has been terminated.
+SUCCESS: The process with PID 23720 (child process of PID 19168) has been terminated.
+SUCCESS: The process with PID 19168 (child process of PID 11664) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_notype_b0.25_s102_cc5d2e018 in 317s
+[6/15] RUN ours_nodecay seed=102 b=0.25 (1683s into batch)
+SUCCESS: The process with PID 16400 (child process of PID 16972) has been terminated.
+SUCCESS: The process with PID 16972 (child process of PID 12816) has been terminated.
+SUCCESS: The process with PID 12816 (child process of PID 3148) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_nodecay_b0.25_s102_cc5d2e018 in 295s
+[7/15] RUN ours_nodecay seed=103 b=0.25 (1986s into batch)
+SUCCESS: The process with PID 10568 (child process of PID 23300) has been terminated.
+SUCCESS: The process with PID 23300 (child process of PID 24484) has been terminated.
+SUCCESS: The process with PID 24484 (child process of PID 5264) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_nodecay_b0.25_s103_cc5d2e018 in 345s
+[8/15] RUN ours_notype seed=103 b=0.25 (2341s into batch)
+SUCCESS: The process with PID 8604 (child process of PID 26236) has been terminated.
+SUCCESS: The process with PID 26236 (child process of PID 14904) has been terminated.
+SUCCESS: The process with PID 14904 (child process of PID 19128) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_notype_b0.25_s103_cc5d2e018 in 271s
+[9/15] RUN ours_noskip seed=103 b=0.25 (2623s into batch)
+SUCCESS: The process with PID 28132 (child process of PID 8948) has been terminated.
+SUCCESS: The process with PID 8948 (child process of PID 8388) has been terminated.
+SUCCESS: The process with PID 8388 (child process of PID 19000) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_noskip_b0.25_s103_cc5d2e018 in 352s
+[10/15] RUN ours_notype seed=104 b=0.25 (2993s into batch)
+SUCCESS: The process with PID 2848 (child process of PID 23000) has been terminated.
+SUCCESS: The process with PID 23000 (child process of PID 9556) has been terminated.
+SUCCESS: The process with PID 9556 (child process of PID 6476) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_notype_b0.25_s104_cc5d2e018 in 388s
+[11/15] RUN ours_noskip seed=104 b=0.25 (3400s into batch)
+SUCCESS: The process with PID 32764 (child process of PID 29808) has been terminated.
+SUCCESS: The process with PID 29808 (child process of PID 29812) has been terminated.
+SUCCESS: The process with PID 29812 (child process of PID 32412) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_noskip_b0.25_s104_cc5d2e018 in 402s
+[12/15] RUN ours_nodecay seed=104 b=0.25 (3818s into batch)
+SUCCESS: The process with PID 21972 (child process of PID 31892) has been terminated.
+SUCCESS: The process with PID 31892 (child process of PID 32544) has been terminated.
+SUCCESS: The process with PID 32544 (child process of PID 18144) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_nodecay_b0.25_s104_cc5d2e018 in 294s
+[13/15] RUN ours_nodecay seed=105 b=0.25 (4121s into batch)
+SUCCESS: The process with PID 30656 (child process of PID 21724) has been terminated.
+SUCCESS: The process with PID 21724 (child process of PID 7460) has been terminated.
+SUCCESS: The process with PID 7460 (child process of PID 32632) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_nodecay_b0.25_s105_cc5d2e018 in 308s
+[14/15] RUN ours_notype seed=105 b=0.25 (4441s into batch)
+SUCCESS: The process with PID 25240 (child process of PID 30880) has been terminated.
+SUCCESS: The process with PID 30880 (child process of PID 30460) has been terminated.
+SUCCESS: The process with PID 30460 (child process of PID 30652) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_notype_b0.25_s105_cc5d2e018 in 299s
+[15/15] RUN ours_noskip seed=105 b=0.25 (4750s into batch)
+SUCCESS: The process with PID 26240 (child process of PID 31428) has been terminated.
+SUCCESS: The process with PID 31428 (child process of PID 29124) has been terminated.
+SUCCESS: The process with PID 29124 (child process of PID 22808) has been terminated.
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+done shift_ours_noskip_b0.25_s105_cc5d2e018 in 338s
+batch done in 5103s; failed: none
+SUCCESS: The process with PID 23184 (child process of PID 32224) has been terminated.
+SUCCESS: The process with PID 32224 (child process of PID 32484) has been terminated.
+SUCCESS: The process with PID 32484 (child process of PID 19152) has been terminated.
+shift: expected 15, complete 15
+== all supplementary done Mon Dec 14 20:30:21 AST 2026

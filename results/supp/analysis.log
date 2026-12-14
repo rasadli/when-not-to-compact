@@ -1,0 +1,86 @@
+C:\Users\resad\Desktop\Rashad\ADA\Fall2026\BigData\Project\analysis\supplementary.py:133: FutureWarning: DataFrameGroupBy.apply operated on the grouping columns. This behavior is deprecated, and in a future version of pandas the grouping columns will be excluded from the operation. Either pass `include_groups=False` to exclude the groupings or explicitly select the grouping columns after groupby to silence this warning.
+  lo = med.groupby(["qtype", "cores"]).apply(lambda g: g.loc[g.files_per_partition.idxmax(), "median"] /
+== drift: cycle-0 query time relative to the main runs (same seed; 1.0 = no drift)
+scenario      set  ratio_vs_main_mean  ratio_ci95  n_seeds
+   shift    sweep               1.163       0.075        5
+   shift ablation               1.237       0.099        5
+  stable    sweep               1.055       0.119        5
+== budget sweep (mean ± 95% CI, n = 5)
+scenario    method  budget_frac  J_mean  J_ci95  query_s_mean  compact_s_mean  n_compactions_mean  utilization_mean  n_overshoot_mean  final_debt_s_mean
+   shift       all         0.00  121.56    6.00         65.89           55.67               200.0               NaN               NaN                NaN
+   shift filecount         0.10  280.90   21.27        278.59            2.31                 6.4              0.42               1.6               0.00
+   shift filecount         0.25  213.46   16.84        202.24           11.22                26.4              0.81               0.0               0.00
+   shift filecount         0.50  211.00   21.31        185.86           25.14                54.4              0.91               1.2               0.00
+   shift      none         0.00  248.46   19.81        248.46            0.00                 0.0               NaN               NaN                NaN
+   shift      ours         0.10  285.77   15.51        284.38            1.39                 3.6              0.25               1.6               0.00
+   shift      ours         0.25  207.82   16.10        197.83            9.99                22.4              0.72               0.0               0.00
+   shift      ours         0.50  226.87   26.21        202.07           24.80                50.6              0.89               3.2               0.03
+  stable       all         0.00  123.51    9.52         67.87           55.64               200.0               NaN               NaN                NaN
+  stable filecount         0.10  301.88   24.50        299.49            2.39                 6.2              0.43               3.2               0.00
+  stable filecount         0.25  215.47   18.87        204.62           10.85                26.4              0.78               0.0               0.00
+  stable filecount         0.50  218.01   20.80        193.30           24.71                50.6              0.89               1.2               0.00
+  stable      none         0.00  279.00   53.92        279.00            0.00                 0.0               NaN               NaN                NaN
+  stable      ours         0.10  268.12   37.63        266.69            1.44                 4.2              0.26               1.2               0.00
+  stable      ours         0.25  213.73   19.85        203.13           10.60                24.0              0.76               0.4               0.00
+  stable      ours         0.50  208.01   20.05        184.28           23.73                53.6              0.85               1.4               0.00
+== paired ours - filecount
+scenario  budget_frac        metric  mean_diff   ci95     p  n
+  stable         0.10             J    -33.754 52.287 0.148  5
+  stable         0.10       query_s    -32.806 51.883 0.154  5
+  stable         0.25             J     -1.743 15.019 0.763  5
+  stable         0.25       query_s     -1.493 15.083 0.797  5
+  stable         0.50             J    -10.003 21.121 0.259  5
+  stable         0.50       query_s     -9.021 21.471 0.308  5
+   shift         0.10             J      4.873 17.071 0.472  5
+   shift         0.10       query_s      5.790 16.959 0.397  5
+   shift         0.10        post_J      7.581 12.152 0.158  5
+   shift         0.10 new_hot_share        NaN    NaN   NaN  5
+   shift         0.25             J     -5.640  7.836 0.116  5
+   shift         0.25       query_s     -4.406  7.792 0.191  5
+   shift         0.25        post_J     -1.702  5.443 0.434  5
+   shift         0.25 new_hot_share      0.366  0.155 0.003  5
+   shift         0.50             J     15.874 31.344 0.232  5
+   shift         0.50       query_s     16.209 31.425 0.225  5
+   shift         0.50        post_J     11.445 20.020 0.188  5
+   shift         0.50 new_hot_share      0.284  0.111 0.002  5
+== scalability: median seconds by cores (speedup vs local[1])
+                                median                         speedup_vs_1                     
+cores                                1       2       4       8            1      2      4      8
+qtype      files_per_partition                                                                  
+compaction 10                    0.323   0.195   0.241   0.281          1.0  1.662  1.340  1.149
+           100                   0.793   0.467   0.729   0.715          1.0  1.697  1.087  1.109
+           400                   2.467   1.262   1.866   1.811          1.0  1.956  1.322  1.362
+count      1                     0.150   0.155   0.114   0.145          1.0  0.968  1.320  1.037
+           50                    0.373   0.253   0.165   0.237          1.0  1.475  2.260  1.574
+           200                   0.968   0.563   0.289   0.353          1.0  1.718  3.348  2.740
+filter     1                     0.206   0.245   0.172   0.214          1.0  0.842  1.200  0.966
+           50                    0.481   0.336   0.220   0.262          1.0  1.431  2.186  1.834
+           200                   1.216   0.756   0.399   0.430          1.0  1.609  3.046  2.827
+full_scan  1                     1.241   0.693   0.375   0.448          1.0  1.791  3.309  2.769
+           50                   10.739   7.360   3.227   3.263          1.0  1.459  3.329  3.291
+           200                  57.105  18.287  16.197  11.972          1.0  3.123  3.526  4.770
+== small-file overhead T(f max)/T(f = 1) by cores
+cores          1      2      4      8
+qtype                                
+count       6.44   3.63   2.54   2.44
+filter      5.90   3.08   2.32   2.01
+full_scan  46.01  26.38  43.19  26.72
+== larger data (Jan-Jun 2024) at local[4]: {'months': '2024-01..2024-06', 'rows': 20331944, 'partitions': 182, 'files': 10254, 'median_files_per_partition': 56.0, 'mb': 599.2}
+     qtype  files_per_partition  large_median  main_median
+compaction                   10         0.356        0.241
+compaction                  100         0.828        0.729
+compaction                  400         2.249        1.866
+     count                    1         0.169        0.114
+     count                   50         0.242        0.165
+     count                  200         0.509        0.289
+    filter                    1         0.222        0.172
+    filter                   50         0.305        0.220
+    filter                  200         0.644        0.399
+ full_scan                    1         1.477        0.375
+ full_scan                   50        14.971        3.227
+== ablations, shifting workload, B = 0.25 (mean ± 95% CI, n = 5; paired vs full ours)
+      method  n            J      query_s  compact_s       post_J new_hot_share_%          J_minus_ours     post_J_minus_ours
+        ours  5 281.5 ± 27.2 269.5 ± 27.1 12.0 ± 0.7  138.7 ± 4.1         44 ± 17                   NaN                   NaN
+ours_nodecay  5 262.7 ± 26.5 251.3 ± 25.8 11.4 ± 0.9 126.0 ± 12.2          9 ± 13 -18.8 ± 25.1 (p=0.11) -12.7 ± 13.0 (p=0.05)
+ ours_noskip  5 289.3 ± 31.7 276.9 ± 31.2 12.4 ± 0.8 142.0 ± 19.0         47 ± 18  +7.8 ± 33.4 (p=0.55)  +3.3 ± 17.1 (p=0.62)
+ ours_notype  5 262.1 ± 41.7 250.7 ± 41.2 11.4 ± 0.7 128.3 ± 32.0         41 ± 15 -19.4 ± 49.2 (p=0.34) -10.4 ± 29.3 (p=0.38)

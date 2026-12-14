@@ -1,0 +1,8 @@
+{
+  "months": "2024-01..2024-06",
+  "rows": 20331944,
+  "partitions": 182,
+  "files": 10254,
+  "median_files_per_partition": 56.0,
+  "mb": 599.2
+}

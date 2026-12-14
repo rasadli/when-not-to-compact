@@ -1,0 +1,26 @@
+{
+  "machine": "Rashad",
+  "started": "2026-12-14 18:57:45",
+  "cores": 4,
+  "tag": "large",
+  "source": "data/large_snapshot",
+  "reps": 3,
+  "f_part": [
+    1,
+    50,
+    200
+  ],
+  "f_full": [
+    1,
+    50
+  ],
+  "f_compact": [
+    10,
+    100,
+    400
+  ],
+  "driver_mem": "4g",
+  "n_partitions": 182,
+  "n_files_initial": 10254,
+  "bytes_initial": 628280841
+}
