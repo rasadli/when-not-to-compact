@@ -39,6 +39,11 @@ that overshot, the largest overshoot, and the final unpaid debt.
   partitions that no filter/count query touches in the next 3 cycles (only compactions with all 3 future cycles observed).
   Full scans also read these partitions.
 
+## Secondary metric (added after the evaluation runs, 14 Dec)
+- **Query time by type**: total query seconds split into targeted queries (filter + count) and full scans, with a paired
+  t-test ours vs file-count per scenario (`analysis/qtype.py` → `results/summary_qtype.json`). Not planned before the
+  runs; reported as an explanation of RQ2/RQ3, not as a primary result.
+
 ## Reporting
 Every metric: mean ± 95% CI over the 5 evaluation seeds (101–105). Pilot seeds: 1, 2.
 **No parameter changes after looking at evaluation runs.**

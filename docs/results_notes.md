@@ -79,3 +79,31 @@ l0.9_h2  238.0   230.9   234.4       4
 ```
 
 **Frozen:** λ = 0.5, H = 4, θ = 1.0, B = 0.25 × C_all = 0.25 × 3.701 s. Frozen at 2026-12-11 02:00; no changes after this.
+
+## RQ2 / RQ3: core evaluation (40 runs, seeds 101–105, B = 0.25 × C_all)
+
+Mean J in seconds (± 95% CI), from `results/summary_methods.csv`:
+
+| method | stable J | shift J |
+|---|---|---|
+| none | 279.0 ± 53.9 | 248.5 ± 19.8 |
+| all | 123.5 ± 9.5 | 121.6 ± 6.0 |
+| filecount | 215.5 ± 18.9 | 213.5 ± 16.8 |
+| ours | 213.7 ± 19.9 | 207.8 ± 16.1 |
+
+- **RQ2:** ours vs file-count is a tie in J (paired −1.7 ± 15.0 s, p = 0.76). Compact-all is best overall.
+- **RQ3:** after the shift ours puts 46% of its compaction time on the new hot set, against 10% for file-count
+  (p = 0.003). Post-shift J is not significantly different (p = 0.43). No budgeted run reaches the time-to-target.
+- **Budget use:** both budgeted methods used about 77% of the 13.9 s allocated (granularity: one compaction costs 0.3–0.8 s).
+- **Outlier:** stable/none seed 102 (J = 350 s, ingestion also slower, 22.4 s against ~19 s): background load on the
+  machine. Kept; comparisons are paired.
+
+### Secondary: query time by type (`analysis/qtype.py`, added after the runs)
+Full scans are 15% of the queries but 74–79% of the budgeted methods' query time. Ours minus file-count:
+
+| scenario | filter + count | full scans |
+|---|---|---|
+| stable | −8.4 ± 4.4 s (−16%, p = 0.006) | +6.9 ± 10.9 s (p = 0.15) |
+| shift | −6.7 ± 2.3 s (−14%, p = 0.001) | +2.3 ± 5.6 s (p = 0.32) |
+
+Ours is faster on targeted queries in all 10 seed pairs. The full-scan difference cancels this in J.
