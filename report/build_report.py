@@ -8,6 +8,7 @@ Text that still needs results is inserted as a yellow-highlighted "[TO FILL: ...
 """
 import copy, glob, json, os, sys
 import pandas as pd
+from scipy import stats
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import docx
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -27,6 +28,8 @@ HISTORY = [("18.11.2026", "Project proposal: initial draft submitted"),
            ("20.11.2026", "Project proposal: edits and updates"),
            ("21.11.2026", "Project proposal: final version submitted"),
            ("10.12.2026", "Final report: methods and RQ1 results drafted"),
+           ("11.12.2026", "Final report: RQ2, RQ3, discussion and conclusion"),
+           ("14.12.2026", "Final report: supplementary experiments (budget sweep, scalability, larger data)"),
            ("15.12.2026", "Final report submitted")]
 HEADING_NUM_ID = "2"      # the template's decimal outline list (1, 1.1, 1.1.1)
 
@@ -73,6 +76,8 @@ def _derived():
 
 
 RQ2_SCAN_SHARE, SHIFT, DEC = _derived()
+C_ALL_S = cfg["budget"]["c_all_per_cycle"]
+ABLATION_TEXT = ""
 
 doc = docx.Document(TEMPLATE)
 body = doc.element.body
@@ -180,7 +185,7 @@ def caption(kind, text):
 
 
 def figure(png, text, width=6.0):
-    path = os.path.join(FIG, png)
+    path = png if os.sep in png or "/" in png else os.path.join(FIG, png)
     if os.path.exists(path):
         p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.add_run().add_picture(path, width=Inches(width))
@@ -557,6 +562,149 @@ if RQ2 and os.path.exists("results/summary_methods.csv"):
 else:
     TODO("RQ2 and RQ3 results (run python -m analysis.make_all)")
 
+SUPP = "results/supp"
+if os.path.exists(f"{SUPP}/summary_sweep.csv"):
+    H2("Supplementary experiments (exploratory)")
+    P("The following experiments were added after the main evaluation to test how robust its conclusions are. They "
+      "reuse the same code, configurations, seeds (101–105) and machine, and their results are stored separately "
+      "(results/supp/). They are exploratory: no parameter was changed, and they did not influence the main analysis.")
+
+    H3("Budget sweep")
+    SW = pd.read_csv(f"{SUPP}/summary_sweep.csv")
+    PR = pd.read_csv(f"{SUPP}/summary_sweep_paired.csv")
+
+    def sw(scen, m, b, k="J"):
+        r = SW[(SW.scenario == scen) & (SW.method == m) & (SW.budget_frac.round(2) == b)].iloc[0]
+        return r
+
+    def pr(scen, b, k):
+        return PR[(PR.scenario == scen) & (PR.budget_frac.round(2) == b) & (PR.metric == k)].iloc[0]
+    rows = []
+    for b in (0.10, 0.25, 0.50):
+        for m in ("filecount", "ours"):
+            s, h = sw("stable", m, b), sw("shift", m, b)
+            rows.append([f"{b:.2f}", NAMES[m], f"{s.J_mean:.1f} ± {s.J_ci95:.1f}", f"{h.J_mean:.1f} ± {h.J_ci95:.1f}",
+                         f"{s.compact_s_mean:.1f}", f"{s.utilization_mean * 100:.0f}% / {h.utilization_mean * 100:.0f}%"])
+    table(["B / C_all", "Method", "J stable, s", "J shifting, s", "Compaction (stable), s", "Budget used (stable / shifting)"],
+          rows, [0.7, 1.2, 1.25, 1.25, 1.1, 1.3],
+          f"Budget sweep: mean ± 95% CI over 5 seeds (B = 0.25 from the main runs). For reference, no compaction: J = "
+          f"{sw('stable', 'none', 0.0).J_mean:.0f} / {sw('shift', 'none', 0.0).J_mean:.0f} s and compact-all: "
+          f"{sw('stable', 'all', 0.0).J_mean:.0f} / {sw('shift', 'all', 0.0).J_mean:.0f} s (stable / shifting).")
+    figure(f"{SUPP}/figures/supp_budget_sweep.png", "Total cost J against total compaction time for budgets of 0.10, 0.25 and 0.50 × "
+           "C_all (mean ± 95% CI, n = 5), with no compaction and compact-all for reference.", width=6.3)
+    ps = [pr(sc, b, "J").p for sc in ("stable", "shift") for b in (0.10, 0.25, 0.50)]
+    h25, h50 = pr("shift", 0.25, "new_hot_share"), pr("shift", 0.50, "new_hot_share")
+    DR = pd.read_csv(f"{SUPP}/summary_drift.csv").set_index(["scenario", "set"])
+    d_st, d_sh = (DR.loc[("stable", "sweep"), "ratio_vs_main_mean"] - 1) * 100, (DR.loc[("shift", "sweep"), "ratio_vs_main_mean"] - 1) * 100
+    P([("Session drift. ", "b"),
+       f"The sweep ran three days after the main runs. Cycle-0 queries, which run before any compaction on identical "
+       f"tables, were on average {d_st:.0f}% (stable) and {d_sh:.0f}% (shifting) slower than in the main runs with the "
+       f"same seeds, so the machine was measurably slower in this session. Comparisons between ours and the file-count "
+       f"rule at the same budget are within one session and are not affected; comparisons across sessions (0.10 and "
+       f"0.50 against 0.25, no compaction or compact-all) carry an offset of this size."])
+    P(f"At B = 0.10 × C_all ({0.10 * C_ALL_S:.2f} s per cycle) most partitions cost more than one cycle's budget, so "
+      f"only {sw('stable', 'ours', 0.10).utilization_mean * 100:.0f}–{sw('stable', 'filecount', 0.10).utilization_mean * 100:.0f}% "
+      f"of the budget is used and both methods end up about as costly as no compaction (allowing for the drift). "
+      f"Doubling the budget from 0.25 to 0.50 roughly doubles compaction time and lowers J only modestly, at most by "
+      f"about the size of the drift (e.g. ours {sw('stable', 'ours', 0.25).J_mean:.0f} → "
+      f"{sw('stable', 'ours', 0.50).J_mean:.0f} s, stable); both methods stay far above compact-all "
+      f"({sw('stable', 'all', 0.0).J_mean:.0f} s), a gap much larger than the drift. The paired "
+      f"difference ours − file-count is not significant at any budget or workload (p ≥ {min(ps):.2f}), and its sign "
+      f"changes: at 0.50 ours is {abs(pr('stable', 0.50, 'J').mean_diff):.0f} s better on the stable workload and "
+      f"{pr('shift', 0.50, 'J').mean_diff:.0f} s worse on the shifting one. The comparison is therefore inconclusive. "
+      f"The adaptation effect, in contrast, holds at both usable budgets: ours spends "
+      f"{h25.mean_diff * 100:+.0f} and {h50.mean_diff * 100:+.0f} percentage points more of its post-shift compaction on the "
+      f"new hot set than the file-count rule (B = 0.25 and 0.50, p = {h25.p:.3f} and {h50.p:.3f}).")
+
+    if os.path.exists(f"{SUPP}/summary_scalability.csv"):
+        H3("Single-machine scalability")
+        SC = pd.read_csv(f"{SUPP}/summary_scalability.csv")
+        OV = pd.read_csv(f"{SUPP}/summary_scalability_overhead.csv")
+
+        def sc(t, f, c, col="median"):
+            return SC[(SC.qtype == t) & (SC.files_per_partition == f) & (SC.cores == c)][col].iloc[0]
+
+        def ov(t, c):
+            return OV[(OV.qtype == t) & (OV.cores == c)].small_file_overhead.iloc[0]
+        P("We reran a reduced version of the RQ1 microbenchmarks (3 repetitions; 1, 50 and 200 files per partition; "
+          "compaction of 10, 100 and 400 files) with Spark local[1], local[2], local[4] and local[8]. local[N] uses N "
+          "worker threads in one process on one machine, so this measures single-machine parallelism; it says nothing "
+          "about distributed, multi-machine scalability, where network and storage add per-file costs of their own.")
+        rows = [[lab, *[f"{sc(t, f, c):.2f}" for c in (1, 2, 4, 8)], f"{sc(t, f, 8, 'speedup_vs_1'):.1f}×"]
+                for lab, t, f in [("Filter, f = 1", "filter", 1), ("Filter, f = 200", "filter", 200),
+                                  ("Full scan, f = 1", "full_scan", 1), ("Full scan, f = 200", "full_scan", 200),
+                                  ("Compaction, 400 files", "compaction", 400)]]
+        rows.append(["Small-file overhead, filter (f = 200 / f = 1)", *[f"{ov('filter', c):.1f}×" for c in (1, 2, 4, 8)], ""])
+        rows.append(["Small-file overhead, full scan", *[f"{ov('full_scan', c):.0f}×" for c in (1, 2, 4, 8)], ""])
+        table(["Median time, s", "local[1]", "local[2]", "local[4]", "local[8]", "Speedup at local[8]"], rows,
+              [2.2, 0.8, 0.8, 0.8, 0.8, 1.1], "Single-machine scalability (median of 3 repetitions, main table).")
+        figure(f"{SUPP}/figures/supp_scalability.png", "Median time (left, log scale) and speedup over local[1] (right) against the "
+               "number of Spark local threads on one machine.", width=6.3)
+        P(f"Queries speed up to about local[4] (filter at 200 files {sc('filter', 200, 4, 'speedup_vs_1'):.1f}×, full "
+          f"scan at 1 file {sc('full_scan', 1, 4, 'speedup_vs_1'):.1f}×) and gain little or nothing beyond; the laptop "
+          f"has 4 performance cores. Compaction does not scale beyond local[2], since each partition is written as one "
+          f"output file. More threads hide part of the small-file cost for single-partition queries (filter overhead "
+          f"{ov('filter', 1):.1f}× at local[1], {ov('filter', 8):.1f}× at local[8]), but full scans stay "
+          f"{min(ov('full_scan', c) for c in (1, 2, 4, 8)):.0f}–{max(ov('full_scan', c) for c in (1, 2, 4, 8)):.0f}× "
+          f"slower at every thread count. The full scan at 200 files speeds up more than linearly from local[1] to "
+          f"local[2] ({sc('full_scan', 200, 2, 'speedup_vs_1'):.1f}×); with 3 repetitions we report this as measured "
+          f"and do not interpret it. Adding threads therefore does not remove the small-files problem that compaction "
+          f"addresses.")
+
+    if os.path.exists(f"{SUPP}/summary_large.csv"):
+        H3("Larger data")
+        LG = pd.read_csv(f"{SUPP}/summary_large.csv").set_index(["qtype", "files_per_partition"])
+        ST = json.load(open(f"{SUPP}/scalability/large_snapshot_stats.json"))
+        fs1, fs50 = LG.loc[("full_scan", 1)], LG.loc[("full_scan", 50)]
+        P(f"To check that the effect is not an artefact of the small table, we cleaned January–June 2024 with the "
+          f"same rules ({ST['rows']:,} rows, {ST['partitions']} daily partitions, {ST['files']:,} files, "
+          f"{ST['mb']:.0f} MB, about 5× the main table) and ran the same microbenchmark once at local[4]. A full scan "
+          f"takes {fs1.large_median:.2f} s with one file per partition and {fs50.large_median:.1f} s with 50 "
+          f"({fs50.large_median / fs1.large_median:.0f}× slower; {fs50.main_median / fs1.main_median:.0f}× on the main "
+          f"table). Single-partition queries and compaction are only {(LG.loc[('filter', 1)].large_median / LG.loc[('filter', 1)].main_median - 1) * 100:.0f}–"
+          f"{(LG.loc[('compaction', 10)].large_median / LG.loc[('compaction', 10)].main_median - 1) * 100:.0f}% slower than "
+          f"on the main table, because each daily partition has a similar size. The small-file penalty therefore "
+          f"grows with the number of partitions a query reads, as on the main table.")
+
+    if os.path.exists(f"{SUPP}/summary_ablation.csv"):
+        H3("Ablation of the policy's features (shifting workload)")
+        AB = pd.read_csv(f"{SUPP}/summary_ablation.csv").set_index("method")
+        labels = {"ours": "Ours (full)", "ours_nodecay": "without (a) recency", "ours_notype": "without (b) query type",
+                  "ours_noskip": "without (c) skip"}
+        rows = [[labels[m], AB.loc[m, "J"], AB.loc[m, "post_J"], AB.loc[m, "new_hot_share_%"] + "%",
+                 "–" if m == "ours" else AB.loc[m, "J_minus_ours"]] for m in labels if m in AB.index]
+        table(["Variant", "J, s", "Post-shift J, s", "Share on new hot set", "J − full ours (paired)"], rows,
+              [1.6, 1.2, 1.2, 1.1, 1.7], "Ablations on the shifting workload, B = 0.25 × C_all, all run in one session with the full policy rerun as a control (mean ± 95% CI, n = 5).")
+        AR = pd.read_csv(f"{SUPP}/summary_ablation_runs.csv")
+        g = AR.groupby("method")
+        J, PJ, HS = g.J.mean(), g.post_J.mean(), g.new_hot_share.mean() * 100
+        d_ab = (DR.loc[("shift", "ablation"), "ratio_vs_main_mean"] - 1) * 100
+        full = AR[AR.method == "ours"].set_index("seed")
+
+        def pv(m, k):
+            x = AR[AR.method == m].set_index("seed")[k]
+            return stats.ttest_rel(x.sort_index(), full[k].sort_index()).pvalue
+        pj = {m: pv(m, "J") for m in ("ours_nodecay", "ours_notype", "ours_noskip")}
+        ppj = {m: pv(m, "post_J") for m in ("ours_nodecay", "ours_notype", "ours_noskip")}
+        n_full = AR[AR.method == "ours"].n_compactions.mean()
+        ov_full = AR[AR.method == "ours"].n_overshoot.mean()
+        P(f"Each ablation removes one feature from the policy; everything else, including the budget, is unchanged. "
+          f"This session was much slower than the main runs (cycle-0 queries {d_ab:.0f}% slower), so the full policy "
+          f"was rerun in the same session as a control, and all comparisons in Table 7 are within that session. The "
+          f"control itself shows how strongly the machine state matters: its J was {J['ours']:.0f} s instead of "
+          f"207.8 s in the main runs, it made {n_full:.1f} instead of 22.4 compactions, and it overshot the budget in "
+          f"{ov_full:.1f} cycles instead of none, because the cost model, fitted when the machine was faster, now "
+          f"underestimated compaction cost.")
+        P(f"Within this session none of the ablations is significantly different from the full policy in total cost "
+          f"(paired p = {min(pj.values()):.2f}–{max(pj.values()):.2f}). The only clear effect is on adaptation: without "
+          f"recency weighting (a) the share of post-shift compaction on the new hot set drops from {HS['ours']:.0f}% to "
+          f"{HS['ours_nodecay']:.0f}%, since all past queries count equally and the old hot set keeps winning; yet its "
+          f"post-shift J was not higher ({PJ['ours_nodecay']:.0f} vs {PJ['ours']:.0f} s, p = {ppj['ours_nodecay']:.2f}). "
+          f"Removing the skip test (c) or the per-query-type benefit (b) changed J by {J['ours_noskip'] - J['ours']:+.0f} "
+          f"and {J['ours_notype'] - J['ours']:+.0f} s, well within the noise. The ablations are therefore inconclusive: "
+          f"at this budget, with full scans dominating query time, the three features change what the policy compacts "
+          f"but not measurably what the workload costs, consistent with the main results.")
+
 H2("Discussion")
 H3("When not to compact")
 if DEC is not None:
@@ -589,8 +737,12 @@ bullets(["Single machine and Spark local mode with a small table (122 MB): on a 
          "overheads of those systems are not included.",
          "Operating-system page cache: freshly written files may still be in memory, which can favour methods that "
          "compact more data. We did not measure this effect separately.",
-         "Five evaluation seeds and one budget level (B = 0.25 × C_all): differences of a few seconds between the budgeted "
-         "methods cannot be resolved, and a larger budget may change the ranking.",
+         "Five evaluation seeds: differences of a few seconds between the budgeted methods cannot be resolved; the "
+         "supplementary budget sweep (0.10–0.50 × C_all) did not resolve them either.",
+         "Machine drift between sessions: the supplementary runs were 5–24% slower before any compaction than the main "
+         "runs; we therefore compare only within a session, or state the offset.",
+         "Scalability was measured only with Spark local threads on one laptop (supplementary experiment); distributed, "
+         "multi-machine behaviour was not tested.",
          "Synthetic workload (Zipf hot set with one abrupt shift) and a linear cost model fitted once before the runs; "
          "gradual drift or very different query mixes may behave differently.",
          "Soft budget: a running compaction cannot be stopped, so single cycles can exceed B; overshoot is repaid "
@@ -614,6 +766,10 @@ P("The expected result therefore held only in part. The policy behaves as design
   "Choosing carefully which partitions not to compact pays off when large parts of the table are rarely read; on a "
   "table that is scanned in full regularly, a budget this small is the main limitation, not the choice of "
   "partitions.")
+P("Supplementary experiments support this reading: doubling the budget to 0.50 × C_all lowers J only modestly for "
+  "either budgeted method and leaves the comparison between them inconclusive, while the policy's shift towards the "
+  "new hot set is consistent across budgets; removing any one of its three features did not change its cost measurably. More Spark threads on one machine speed queries up to about 3× but do not remove "
+  "the small-file penalty of full scans, and on a 5× larger table (January–June 2024) the penalty is of the same size.")
 P([("Future work. ", "b"),
    "A horizon that accounts for re-fragmentation (partitions that are re-ingested every cycle lose their benefit "
    "faster), gradual workload drift, experiments on a cluster and on object storage, and integration with Delta Lake "

@@ -54,6 +54,21 @@ Run everything from the repo root in this order. Steps 5–8 need the benchmark 
 .venv\Scripts\python.exe -m analysis.make_all                    # 9. all tables, figures and the report
 ```
 
+### Supplementary experiments (exploratory, 14 Dec 2026)
+
+Added after the main evaluation, with the same code, configs, seeds and machine; results go only to `results/supp/`
+and do not change the main results. `bash scripts/run_supplementary.sh` runs them one after another (~5.5 h):
+
+- **Budget sweep:** file-count rule and ours at B = 0.10 and 0.50 × C_all, both scenarios, seeds 101–105
+  (`results/supp/sweep/`; B = 0.25, no compaction and compact-all come from `results/raw/`).
+- **Single-machine scalability:** reduced RQ1 microbenchmarks with Spark local[1], [2], [4], [8]
+  (`experiments/scalability.py` → `results/supp/scalability/`). local[N] is threads on one machine, not a cluster.
+- **Larger data:** January–June 2024 (needs `yellow_tripdata_2024-03..06.parquet` in `data/raw/`;
+  `scripts/build_large_snapshot.py`), one microbenchmark at local[4].
+- **Ablations (optional):** `ours_nodecay`, `ours_notype`, `ours_noskip`, shifting workload (`results/supp/ablation/`).
+
+`python -m analysis.supplementary` writes `results/supp/summary_*.csv` and `results/supp/figures/`.
+
 `analysis.make_all` regenerates everything in step 9 from the committed `results/` files, so it works on a fresh clone
 without the data. The report is built from `report/template.docx` into `report/INFT4836_Final_Report.docx`.
 
@@ -66,7 +81,7 @@ without the data. The report is built from `report/template.docx` into `report/I
 - Run `pytest` before each commit, and put the task ID in the commit message (e.g. "2.3 compact_partition").
 - During benchmark runs: keep the laptop on power, disable sleep, close other apps, and pause OneDrive sync of this folder.
 
-## Status (10 Dec 2026)
+## Status (14 Dec 2026)
 
 Run the tests with `.venv\Scripts\python.exe -m pytest -q`.
 
@@ -97,6 +112,9 @@ Run the tests with `.venv\Scripts\python.exe -m pytest -q`.
 | 6.2 Smoke | 8 runs (4 methods × 2 scenarios) pass `scripts/check_smoke.py` |
 | 6.3 Pilot | C_all = 3.701 s (compact-all, stable, seed 1, 161 s per run); B = 0.25 × C_all = 0.93 s |
 | 7.1–7.5 Analysis | `analysis/aggregate.py`, `rq2.py`, `rq3.py`, `plots.py`; tested in `tests/test_analysis.py` |
-| 8.1–8.2 Report | `report/build_report.py` fills the course template; methods and RQ1 written, RQ2/RQ3 placeholders |
+| 6.3–6.4 Tuning, freeze | λ = 0.5, H = 4 chosen on pilot seeds (`results/pilot_tune/summary.csv`); tag `config-frozen` |
+| 6.5 Core runs | 40 runs in `results/raw/`, all complete |
+| 8.1–8.2 Report | `report/build_report.py` builds the complete report (RQ1–RQ3, discussion, conclusion, supplementary section) |
+| Supplementary | Budget sweep, scalability, larger data, ablations in `results/supp/` (see "Supplementary experiments") |
 
 Benchmark machine: **Rashad** (`results/machine_Rashad.json`).
