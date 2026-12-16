@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from src.eventlog import FIELDS
 from analysis.aggregate import load_events, load_metas, run_table, method_table, ci95
-from analysis import rq2, rq3
+from analysis import qtype, rq2, rq3
 
 N, SHIFT, SEEDS = 10, 4, [101, 102, 103]
 OLD_HOT, NEW_HOT_P, COLD = "2024-02-20", "2024-01-10", "2024-01-30"
@@ -121,3 +121,12 @@ def test_rq3(root, tmp_path):
     assert (fc.untargeted_compact_s == fc.compact_s_windowed).all() and (fc.untargeted_compact_s > 0).all()
     assert o.untargeted_compact_s < fc.untargeted_compact_s.iloc[0]
     assert (tmp_path / "rq3_shift_per_cycle.png").exists()
+
+
+def test_qtype(root):
+    res = qtype.analyse(load_events(root, SEEDS))
+    # each cycle has one filter (targeted) and one full scan, both taking q_seconds
+    o = res["stable"]["methods"]["ours"]
+    assert o["targeted_s"] == pytest.approx(10 * 1.0 + 2 * 0.5 + 0.1) and o["full_scan_share"] == pytest.approx(0.5)
+    d = res["stable"]["ours_minus_filecount_targeted"]
+    assert d["mean_diff"] == pytest.approx(11.0 - 15.0) and d["n"] == 3

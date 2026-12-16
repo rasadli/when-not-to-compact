@@ -11,6 +11,7 @@ STEPS = [
     ("aggregate", [sys.executable, "-m", "analysis.aggregate"], "results/raw/stable"),
     ("RQ2", [sys.executable, "-m", "analysis.rq2"], "results/summary_runs.csv"),
     ("RQ3", [sys.executable, "-m", "analysis.rq3"], "results/raw/shift"),
+    ("query types", [sys.executable, "-m", "analysis.qtype"], "results/raw/stable"),
     ("supplementary", [sys.executable, "-m", "analysis.supplementary"], "results/supp"),
     ("report", [sys.executable, "report/build_report.py"], "report/template.docx"),
 ]

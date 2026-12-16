@@ -20,6 +20,9 @@ def get_spark(app="compaction", cores=4, driver_mem="4g"):
             .config("spark.driver.memory", driver_mem)       # only applies to a fresh JVM
             .config("spark.sql.shuffle.partitions", "8")
             .config("spark.sql.session.timeZone", "UTC")
+            # Table paths are local folders (src/table_ops.py uses os.*). Without this, a machine with a Hadoop
+            # config (HADOOP_CONF_DIR, fs.defaultFS = hdfs://...) would resolve them against HDFS instead.
+            .config("spark.hadoop.fs.defaultFS", "file:///")
             .config("spark.ui.showConsoleProgress", "false")
             .config("spark.driver.bindAddress", "127.0.0.1") # avoids macOS/VPN bind errors
             .config("spark.driver.host", "localhost")

@@ -1,7 +1,8 @@
 # When Not to Compact — budget-aware Parquet compaction in Spark
 
-INFT 4836 Intro to Big Data Analytics · Team "Distributed Disappointment" · due 15 Dec 2026.
-The task breakdown is in `INFT4836_Compaction_Implementation_Plan.html` (kept outside the repo), and the approved proposal is in `INFT_4836_project_proposal.pdf`.
+INFT 4836 Intro to Big Data Analytics · Team "Distributed Disappointment" (Lala Huseynova, Khavar Jabbarli,
+Khizri Sakhrayev, Rashad Asadli) · due 15 Dec 2026.
+The approved proposal is `INFT_4836_project_proposal.pdf`; the final report is `report/INFT4836_Final_Report.docx`.
 
 ## Setup (Windows, native)
 
@@ -22,7 +23,11 @@ Spark on Windows needs Hadoop's `winutils.exe` and `hadoop.dll`. They go in `too
 | winutils.exe | `a0ca6e358357c41ef56ebdb02c38e4a4d55da7ca7a13001678bb2ef7d644adea` |
 | hadoop.dll | `d3dd64afdc85f2a7eb5345abf2ecaa744b0a157de40859313337d47f81ee1c7b` |
 
-On macOS or Linux, skip the winutils step.
+On macOS or Linux, skip the winutils step and use `.venv/bin/python` instead of `.venv\Scripts\python.exe`
+(and `scripts/download_data.sh` instead of the `.ps1` script).
+
+If Hadoop is installed and `HADOOP_CONF_DIR` points to an HDFS configuration, nothing changes: `get_spark()` sets
+`spark.hadoop.fs.defaultFS=file:///`, so all table paths stay on the local disk (the table code uses `os.*`).
 
 ## Data
 
@@ -83,9 +88,10 @@ without the data. The report is built from `report/template.docx` into `report/I
 
 ## Status (14 Dec 2026)
 
-Run the tests with `.venv\Scripts\python.exe -m pytest -q`.
+All phases are complete; the final report is built from the committed results by `analysis.make_all`.
+Run the tests with `python -m pytest -q` (45 tests).
 
-| Task | State |
+| Phase | State |
 |---|---|
 | 0.1 Deliverables | `docs/deliverables.md` drafted. Still needs checking against the rubric on Blackboard. |
 | 0.2 Inventory | Nothing existed before this repo. |
@@ -112,9 +118,6 @@ Run the tests with `.venv\Scripts\python.exe -m pytest -q`.
 | 6.2 Smoke | 8 runs (4 methods × 2 scenarios) pass `scripts/check_smoke.py` |
 | 6.3 Pilot | C_all = 3.701 s (compact-all, stable, seed 1, 161 s per run); B = 0.25 × C_all = 0.93 s |
 | 7.1–7.5 Analysis | `analysis/aggregate.py`, `rq2.py`, `rq3.py`, `plots.py`; tested in `tests/test_analysis.py` |
-| 6.3–6.4 Tuning, freeze | λ = 0.5, H = 4 chosen on pilot seeds (`results/pilot_tune/summary.csv`); tag `config-frozen` |
-| 6.5 Core runs | 40 runs in `results/raw/`, all complete |
-| 8.1–8.2 Report | `report/build_report.py` builds the complete report (RQ1–RQ3, discussion, conclusion, supplementary section) |
-| Supplementary | Budget sweep, scalability, larger data, ablations in `results/supp/` (see "Supplementary experiments") |
+| 8.1–8.2 Report | `report/build_report.py` fills the course template; methods and RQ1 written, RQ2/RQ3 placeholders |
 
-Benchmark machine: **Rashad** (`results/machine_Rashad.json`).
+Benchmark machine: **Rashad** (`results/machine_Rashad.json`, Intel Core i5-12450H, Windows 11). All reported timings come from it.

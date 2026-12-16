@@ -44,6 +44,7 @@ RQ1 = jload("results/rq1_summary.json")
 CM = jload("results/cost_model.json")
 RQ2 = jload("results/summary_rq2_stable.json")
 RQ3 = "results/summary_rq3.csv" if os.path.exists("results/summary_rq3.csv") else None
+QT = jload("results/summary_qtype.json")      # secondary, post-hoc: query time by type (analysis/qtype.py)
 
 
 def _derived():
@@ -414,7 +415,7 @@ H2("Hardware, software and validation of the implementation")
 P("All timings come from one machine: an Intel Core i5-12450H laptop (12 logical cores, 15.7 GB RAM, NVMe SSD), "
   "Windows 11, Java 17.0.10, Python 3.11.18 and PySpark 3.5.10 in local mode with 4 cores, a 4 GB driver and 8 "
   "shuffle partitions. Timings from different machines were never compared.")
-P("The implementation was checked with 44 automated tests: compaction preserves row counts and sums and leaves no "
+P("The implementation was checked with 45 automated tests: compaction preserves row counts and sums and leaves no "
   "temporary folders; a simulated crash between the folder renames is recovered; ingestion only touches the target "
   "dates; the filter query matches an independent pandas computation; the query mix and the hot-set shift behave "
   "as configured; the budget is never exceeded by more than one compaction and the debt example (B = 10 s, spends "
@@ -496,9 +497,23 @@ if RQ2 and os.path.exists("results/summary_methods.csv"):
     da = RQ2["ours_minus_all_J"]
     pct = RQ2["ours_vs_all_pct"]
     ba = RQ2["budget_accounting"]
-    P(f"Both budgeted methods spend almost exactly their budget ({st['ours'].C_mean:.1f} s and "
-      f"{st['filecount'].C_mean:.1f} s of compaction over 15 compacting cycles, against B = "
-      f"{st['ours'].budget_per_cycle_s:.2f} s per cycle) and both reduce J by about "
+    n_comp_cycles = cfg["workload"]["n_cycles"] - 1
+    avail_total = st["ours"].budget_per_cycle_s * n_comp_cycles
+    nn = RUNS[(RUNS.scenario == "stable") & (RUNS.method == "none")].set_index("seed")
+    o_seed = nn.J.idxmax()
+    rest = nn.drop(o_seed)
+    P(f"No compaction has the widest interval because of a single run: seed {o_seed} took {nn.J[o_seed]:.0f} s, "
+      f"against {rest.J.min():.0f}–{rest.J.max():.0f} s for the other seeds. Its ingestion, which is the same work "
+      f"for every method, was also slower ({nn.ingest_s[o_seed]:.1f} s against a median of "
+      f"{rest.ingest_s.median():.1f} s), which points to background load on the machine rather than to the method. "
+      f"We kept the run; without it no compaction's mean J would be {rest.J.mean():.0f} s. The comparisons between "
+      "methods below are paired per seed and are not affected by it.")
+    P(f"The budgeted methods used {st['ours'].C_mean:.1f} s (ours) and {st['filecount'].C_mean:.1f} s (file-count "
+      f"rule) of the {avail_total:.1f} s they were allocated ({n_comp_cycles} compacting cycles × "
+      f"{st['ours'].budget_per_cycle_s:.2f} s), i.e. {st['ours'].C_mean / avail_total * 100:.0f}% and "
+      f"{st['filecount'].C_mean / avail_total * 100:.0f}%. The rest was mostly left over because one compaction costs "
+      f"0.3–0.8 s, so the remainder of a cycle's budget was often too small for another one, and unused budget is not "
+      f"carried over. Both reduce J by about "
       f"{(1 - st['ours'].J_mean / st['none'].J_mean) * 100:.0f}% compared with no compaction. Between them there is no "
       f"measurable difference: the paired per-seed difference ours − file-count is {dJ['mean_diff']:+.1f} ± "
       f"{dJ['ci95']:.1f} s in J (p = {dJ['p']:.2f}) and {dQ['mean_diff']:+.1f} ± {dQ['ci95']:.1f} s in query time "
@@ -512,16 +527,50 @@ if RQ2 and os.path.exists("results/summary_methods.csv"):
       f"{RQ2_SCAN_SHARE['ours'] * 100:.0f}% of ours' query time and {RQ2_SCAN_SHARE['all'] * 100:.0f}% of "
       "compact-all's are full scans, although they are only 15% of the queries. A full scan benefits from compacting "
       "any partition, and most from the partitions with the most files, which is exactly the file-count rule's "
-      "ordering; the policy's knowledge of which partitions filter and count queries touch therefore adds little.")
+      "ordering. In addition, the stable hot set (16–29 February) contains the 7 dates that receive new data in every "
+      "cycle, so the most fragmented partitions are largely the hot ones, and the file-count rule targets them "
+      "without knowing the workload. Both effects favour the file-count rule in this design.")
     P(f"The budget was respected. The file-count rule never overshot; ours overshot in "
       f"{ba['ours']['n_overshoot_mean']:.1f} cycles per run on average, by at most "
       f"{ba['ours']['max_overshoot_s_max']:.2f} s, and both ended every run without unpaid debt.")
+    if QT:
+        H3("Query time by query type (secondary analysis)")
+        qrows = []
+        for m in ["none", "all", "filecount", "ours"]:
+            row = [NAMES[m]]
+            for scen in ("stable", "shift"):
+                r = QT[scen]["methods"][m]
+                row += [pm(r["targeted_s"], r["targeted_ci95"]), pm(r["full_scan_s"], r["full_scan_ci95"]),
+                        f"{r['full_scan_share'] * 100:.0f}%"]
+            qrows.append(row)
+        table(["Method", "Stable: filter + count, s", "Stable: full scans, s", "Stable: full-scan share",
+               "Shift: filter + count, s", "Shift: full scans, s", "Shift: full-scan share"],
+              qrows, [1.1, 1.0, 1.0, 0.8, 1.0, 1.0, 0.8],
+              "Total query time split by query type, whole run (mean ± 95% CI over 5 seeds). Secondary analysis "
+              "added after the evaluation runs, from the same event logs (analysis/qtype.py).")
+        ts, fs = QT["stable"]["ours_minus_filecount_targeted"], QT["stable"]["ours_minus_filecount_full_scan"]
+        ns = st["ours"].n_compactions, st["filecount"].n_compactions
+        P("Splitting query time by query type shows where the two budgeted methods actually differ. This split was "
+          "not planned before the runs, so we treat it as an explanation of the RQ2 result, not as a primary result. "
+          f"On the targeted queries (filter and count), which features (a)–(c) are designed for, ours is faster than "
+          f"the file-count rule in every seed: {ts['mean_diff']:+.1f} ± {ts['ci95']:.1f} s over the run "
+          f"({ts['pct']:+.0f}%, paired t-test p = {ts['p']:.3f}). On full scans it is slower by "
+          f"{fs['mean_diff']:.1f} ± {fs['ci95']:.1f} s ({fs['pct']:+.0f}%, p = {fs['p']:.2f}, not significant). "
+          f"Ours spends its budget on the partitions that filter and count queries read and made fewer compactions "
+          f"({ns[0]:.0f} against {ns[1]:.0f} per run), so it removes fewer files from the table as a whole, and every "
+          "remaining file slows down the full scans. Because full scans are three quarters of the query time, the "
+          "two effects roughly cancel in J.")
     P([("Answer to RQ2. ", "b"),
-       f"With the same budget, our policy does not choose measurably better partitions than the file-count rule on "
-       f"the stable workload (J {st['ours'].J_mean:.0f} vs {st['filecount'].J_mean:.0f} s, paired difference "
-       f"{dJ['mean_diff']:+.1f} ± {dJ['ci95']:.1f} s, p = {dJ['p']:.2f}). Both cut J by about a quarter compared with "
-       f"no compaction while staying within the budget, but at B = 0.25 × C_all neither comes close to compacting "
-       f"everything, whose J is {st['all'].J_mean:.0f} s."])
+       f"In total cost, no: with the same budget our policy is tied with the file-count rule on the stable workload "
+       f"(J {st['ours'].J_mean:.0f} vs {st['filecount'].J_mean:.0f} s, paired difference "
+       f"{dJ['mean_diff']:+.1f} ± {dJ['ci95']:.1f} s, p = {dJ['p']:.2f}). "
+       + (f"It does choose better partitions for the queries it targets: filter and count queries take "
+          f"{-QT['stable']['ours_minus_filecount_targeted']['pct']:.0f}% less time (p = "
+          f"{QT['stable']['ours_minus_filecount_targeted']['p']:.3f}, secondary analysis), but this gain is offset by "
+          f"slightly slower full scans. " if QT else "")
+       + f"Both budgeted methods cut J by about a quarter compared with no compaction while staying within the "
+       f"budget, but at B = 0.25 × C_all neither comes close to compacting everything, whose J is "
+       f"{st['all'].J_mean:.0f} s."])
 
     H2("RQ3: adaptation after the workload shift")
     figure("rq3_shift_per_cycle.png", "Per-cycle query time on the shifting workload (mean and 95% CI over 5 seeds); the hot set "
@@ -552,13 +601,22 @@ if RQ2 and os.path.exists("results/summary_methods.csv"):
       f"p = {SHIFT['J']['p']:.2f}). Ours' post-shift cost is more stable across seeds (CI ± {o.post_J_ci95:.1f} vs "
       f"± {fc.post_J_ci95:.1f} s). Neither budgeted method reaches the target of 1.1 × compact-all's per-cycle query "
       f"time, because the full scans over the still-fragmented rest of the table keep their query time about three "
-      f"times higher (post-shift query time {o.post_query_s_mean:.0f} s vs {al.post_query_s_mean:.0f} s).")
+      f"times higher (post-shift query time {o.post_query_s_mean:.0f} s vs {al.post_query_s_mean:.0f} s). Since every "
+      f"budgeted run missed this target, the time-to-target metric cannot separate the two budgeted methods.")
+    if QT:
+        tsh, fsh = QT["shift"]["ours_minus_filecount_targeted"], QT["shift"]["ours_minus_filecount_full_scan"]
+        P(f"The query-type split (secondary analysis, Table {tab_no[0] - 1}) shows the same pattern as in the stable "
+          f"workload: over the whole shifting run ours is faster on filter and count queries by "
+          f"{-tsh['mean_diff']:.1f} ± {tsh['ci95']:.1f} s ({tsh['pct']:+.0f}%, p = {tsh['p']:.3f}) and slower on "
+          f"full scans by {fsh['mean_diff']:.1f} ± {fsh['ci95']:.1f} s (p = {fsh['p']:.2f}, not significant).")
     P([("Answer to RQ3. ", "b"),
-       f"The policy adapts quickly and clearly in what it compacts: within the first cycles after the shift it moves "
-       f"about half its budget to the new hot set and wastes less compaction on partitions that are not queried. "
-       f"This makes it slightly cheaper and more predictable than the file-count rule after the shift, but the "
-       f"difference ({SHIFT['post']['d']:+.1f} s post-shift) is not statistically significant with 5 seeds, and "
-       f"neither budgeted method approaches compact-all at this budget."])
+       f"The policy adapts clearly in what it compacts: after the shift it moves about half its budget to the new "
+       f"hot set (against a tenth for the file-count rule) and wastes less compaction on partitions that are not "
+       f"queried. "
+       + (f"Filter and count queries are {-QT['shift']['ours_minus_filecount_targeted']['pct']:.0f}% faster than with "
+          f"the file-count rule. " if QT else "")
+       + f"In total cost, however, the difference ({SHIFT['post']['d']:+.1f} s post-shift) is not statistically "
+       f"significant with 5 seeds, and neither budgeted method approaches compact-all at this budget."])
 else:
     TODO("RQ2 and RQ3 results (run python -m analysis.make_all)")
 
@@ -690,7 +748,7 @@ if os.path.exists(f"{SUPP}/summary_sweep.csv"):
         ov_full = AR[AR.method == "ours"].n_overshoot.mean()
         P(f"Each ablation removes one feature from the policy; everything else, including the budget, is unchanged. "
           f"This session was much slower than the main runs (cycle-0 queries {d_ab:.0f}% slower), so the full policy "
-          f"was rerun in the same session as a control, and all comparisons in Table 7 are within that session. The "
+          f"was rerun in the same session as a control, and all comparisons in Table {tab_no[0]} are within that session. The "
           f"control itself shows how strongly the machine state matters: its J was {J['ours']:.0f} s instead of "
           f"207.8 s in the main runs, it made {n_full:.1f} instead of 22.4 compactions, and it overshot the budget in "
           f"{ov_full:.1f} cycles instead of none, because the cost model, fitted when the machine was faster, now "
@@ -722,6 +780,13 @@ if DEC is not None:
       f"In this workload, though, that saving is small compared with the full-scan slowdown, so compacting "
       f"everything once was the cheapest strategy overall: the clearest case for not compacting is a partition that "
       f"is neither scanned nor filtered, and our full-scan-heavy mix had none.")
+    sa = SM[SM.scenario == "stable"].set_index("method")
+    saved = sa.loc["none", "Q_mean"] - sa.loc["all", "Q_mean"]
+    P(f"The skip test (c) is also conservative. It counts the expected saving over only H = "
+      f"{pol['ours']['horizon']} cycles, although files removed by a compaction stay removed for the rest of the run. "
+      f"Compact-all spent {sa.loc['all', 'C_mean']:.0f} s on compaction and saved about {saved:.0f} s of query time "
+      f"compared with no compaction, a return of about {saved / sa.loc['all', 'C_mean']:.1f} to 1 (stable workload). "
+      "So in this setup many of the partitions the policy skipped as not worth it would probably have paid off.")
 else:
     TODO("Decision-log analysis")
 H3("Relation to previous work")
@@ -730,11 +795,38 @@ P("AutoComp [1] automates when and what to compact but does not weigh how often 
   "layout. Our policy sits between these: like [2] it estimates whether compaction pays off, but from measured "
   "query costs and the recent workload, and unlike [1] and [3] it decides per partition under an explicit, shared "
   "time budget.")
+H3("Relevance to big data systems and scalability")
+P("The small-files problem is a problem of scale in the number of files, not in the amount of data. Every file "
+  "carries a fixed cost no matter how small it is: it has to be listed, opened and its Parquet footer read, and it "
+  "usually becomes its own unit of work for the Spark scheduler. In HDFS every file and block is also an object in "
+  "the NameNode's memory (about 150 bytes each [7]), and on object stores such as Amazon S3 every file adds list and "
+  "read requests with network latency. Tables that are fed by frequent small batches, such as streaming or hourly "
+  "ingestion, therefore collect millions of files, and table formats such as Delta Lake and Iceberg ship compaction "
+  "commands for this reason. Deciding which partitions to compact with limited compute is a data-management "
+  "question, not a machine-learning one: the only fitted models in this project are linear regressions with at most "
+  "three coefficients.")
+if CM and QT:
+    qs = QT["stable"]["methods"]
+    P(f"Our experiments show this mechanism at a small scale. On a local NVMe disk each extra file added only about "
+      f"{CM['full_scan'][1] * 1000:.1f} ms to a full scan and {CM['filter'][1] * 1000:.1f} ms to a filter query "
+      f"(Table 2), yet without compaction the table grew to about 3,800 files and full scans took "
+      f"{qs['none']['full_scan_s'] / qs['all']['full_scan_s']:.1f}× as long in total as with compact-all "
+      f"({qs['none']['full_scan_s']:.0f} s against {qs['all']['full_scan_s']:.0f} s on the stable workload).")
+P("The main experiment does not show how this scales: the table is 122 MB and all timings come from one laptop in "
+  "Spark local mode. The supplementary experiments add thread counts on one machine and a 5× larger table, but no "
+  "experiment used more than one machine. On a cluster with remote storage the "
+  "per-file cost is typically higher, which would make both the slowdown and the value of compaction larger; with "
+  "larger partitions the compaction cost would also depend more on the data volume (the MB term of our cost model, "
+  "which was small here because every partition is only 2–3 MB). The policy does not depend on these numbers: on "
+  "another system one would rerun the RQ1 microbenchmarks and refit the cost model. Finally, our compaction does not "
+  "use Spark's parallelism well: each partition is rewritten by its own Spark job into one file (one task), and "
+  "partitions are compacted one after another, so three of the four cores are idle during compaction. Compacting "
+  "several partitions at once would lower the compaction cost of every method, compact-all most of all.")
 H3("Limitations")
-bullets(["Single machine and Spark local mode with a small table (122 MB): on a cluster or object storage the per-file "
-         "overhead is larger, so the benefit of compaction, and of choosing well, is probably understated here.",
+bullets(["Scale: the main experiment ran on a single machine in Spark local mode with a 122 MB table (see above).",
          "Plain Parquet with our own compaction routine rather than Delta Lake or Iceberg OPTIMIZE; transaction-log "
-         "overheads of those systems are not included.",
+         "overheads of those systems are not included. The compaction timer also includes our row-count check of the "
+         "Parquet footers, which adds a small per-file cost that those systems do not have.",
          "Operating-system page cache: freshly written files may still be in memory, which can favour methods that "
          "compact more data. We did not measure this effect separately.",
          "Five evaluation seeds: differences of a few seconds between the budgeted methods cannot be resolved; the "
@@ -743,6 +835,11 @@ bullets(["Single machine and Spark local mode with a small table (122 MB): on a 
          "runs; we therefore compare only within a session, or state the offset.",
          "Scalability was measured only with Spark local threads on one laptop (supplementary experiment); distributed, "
          "multi-machine behaviour was not tested.",
+         "Workload design favours the file-count rule: full scans are 15% of the queries but about three quarters of "
+         "the query time, and the stable hot set contains the dates that receive new data every cycle. The file-count "
+         "threshold (N = 20) was not tuned, whereas λ and H of our policy were tuned on the pilot seeds; since every "
+         "partition starts with at least 24 files, the rule in practice means \"most files first\".",
+         "The query-type split in the Results is a secondary analysis that was not planned before the runs.",
          "Synthetic workload (Zipf hot set with one abrupt shift) and a linear cost model fitted once before the runs; "
          "gradual drift or very different query mixes may behave differently.",
          "Soft budget: a running compaction cannot be stopped, so single cycles can exceed B; overshoot is repaid "
@@ -757,32 +854,40 @@ P("Small files make Spark queries on Parquet several times slower (3× for singl
   "number of files (RQ1). Using that model, our budget-aware policy chooses partitions by recency-weighted, "
   "per-query-type benefit and skips compactions that do not pay off. Under a budget of a quarter of compact-all's "
   "compaction time it stays within the budget and reduces total cost by about 23% compared with no compaction, but "
-  "it is statistically tied with a simple file-count rule on a stable workload (RQ2). After a workload shift it "
-  "adapts clearly, spending about half its budget on the new hot partitions instead of about a tenth, yet the gain "
-  "in cost is small and not significant with 5 seeds (RQ3).")
-P("The expected result therefore held only in part. The policy behaves as designed, but query performance close to "
-  "compact-all was not reached: with full scans making up three quarters of query time, every fragmented partition "
-  "slows the workload down, and compacting everything once, at the start, was the cheapest strategy overall. "
-  "Choosing carefully which partitions not to compact pays off when large parts of the table are rarely read; on a "
-  "table that is scanned in full regularly, a budget this small is the main limitation, not the choice of "
-  "partitions.")
+  "in total cost it is statistically tied with a simple file-count rule (RQ2). After a workload shift it adapts "
+  "clearly, spending about half its budget on the new hot partitions instead of about a tenth, yet the gain in total "
+  "cost is small and not significant with 5 seeds (RQ3).")
+if QT:
+    P(f"What the policy does achieve is better choices for the queries it was designed for. Filter and count queries "
+      f"were {-QT['stable']['ours_minus_filecount_targeted']['pct']:.0f}% (stable) and "
+      f"{-QT['shift']['ours_minus_filecount_targeted']['pct']:.0f}% (shifting workload) faster than with the "
+      "file-count rule, in every seed. This gain did not show in total cost because full scans, which read every "
+      "partition and so reward any compaction, made up about three quarters of the query time, and our policy left "
+      "slightly more files for them. We found this in a secondary analysis after the runs, so it should be confirmed "
+      "with a workload that was designed for it.")
+P("The expected result therefore held only in part. Query performance close to compact-all was not reached: with "
+  "full scans this frequent, every fragmented partition slows the workload down, and compacting everything once, at "
+  "the start, was the cheapest strategy overall. On such a table it is rarely better not to compact, and a budget "
+  "this small is the main limitation, not the choice of partitions. Choosing which partitions not to compact can "
+  "pay off when large parts of the table are rarely read, which our workload did not test.")
 P("Supplementary experiments support this reading: doubling the budget to 0.50 × C_all lowers J only modestly for "
   "either budgeted method and leaves the comparison between them inconclusive, while the policy's shift towards the "
   "new hot set is consistent across budgets; removing any one of its three features did not change its cost measurably. More Spark threads on one machine speed queries up to about 3× but do not remove "
   "the small-file penalty of full scans, and on a 5× larger table (January–June 2024) the penalty is of the same size.")
 P([("Future work. ", "b"),
-   "A horizon that accounts for re-fragmentation (partitions that are re-ingested every cycle lose their benefit "
-   "faster), gradual workload drift, experiments on a cluster and on object storage, and integration with Delta Lake "
-   "or Iceberg compaction."])
+   "A workload with fewer full scans; a horizon "
+   "that accounts for how long a compaction keeps paying off; compacting several partitions in parallel; and "
+   "experiments on a Spark cluster with HDFS or object storage, with larger data and Delta Lake or Iceberg compaction."])
 
 # ---------------------------------------------------------------- References
 H1("References", numbered=False)
 refs = ["A. Gruenheid et al., \"AutoComp: Automated Data Compaction for Log-Structured Tables in Data Lakes,\" in Proc. ACM SIGMOD, 2025.",
-        "\"Smart Compaction: Predicting Compaction Utility from Lakehouse Table Metadata,\" arXiv:2608.08639, 2026.",
+        "J. A. Cutura and S. Prakash, \"Smart Compaction: Predicting Compaction Utility from Lakehouse Table Metadata,\" arXiv:2608.08639, 2026.",
         "V. V. Meduri, D. Kreismann, R. Barber and B. Reinwald, \"PTO: A Workload-driven Predictive Table Optimizer for Lakehouse Systems,\" in Proc. ACM SIGMOD, 2026.",
         "M. Zaharia et al., \"Apache Spark: A Unified Engine for Big Data Processing,\" Communications of the ACM, vol. 59, no. 11, pp. 56–65, 2016.",
         "Apache Software Foundation, \"Apache Parquet.\" [Online]. Available: https://parquet.apache.org/ (accessed 10 Dec. 2026).",
-        "NYC Taxi & Limousine Commission, \"TLC Trip Record Data.\" [Online]. Available: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page (accessed 10 Dec. 2026)."]
+        "NYC Taxi & Limousine Commission, \"TLC Trip Record Data.\" [Online]. Available: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page (accessed 10 Dec. 2026).",
+        "T. White, \"The Small Files Problem,\" Cloudera Engineering Blog, Feb. 2009. [Online]. Available: https://blog.cloudera.com/the-small-files-problem/"]
 for i, r in enumerate(refs, 1):
     p = P(f"[{i}] {r}", align="left")
     p.paragraph_format.left_indent = Inches(0.35); p.paragraph_format.first_line_indent = Inches(-0.35)
