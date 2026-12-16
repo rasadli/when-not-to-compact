@@ -699,8 +699,9 @@ if os.path.exists(f"{SUPP}/summary_sweep.csv"):
         figure(f"{SUPP}/figures/supp_scalability.png", "Median time (left, log scale) and speedup over local[1] (right) against the "
                "number of Spark local threads on one machine.", width=6.3)
         P(f"Queries speed up to about local[4] (filter at 200 files {sc('filter', 200, 4, 'speedup_vs_1'):.1f}×, full "
-          f"scan at 1 file {sc('full_scan', 1, 4, 'speedup_vs_1'):.1f}×) and gain little or nothing beyond; the laptop "
-          f"has 4 performance cores. Compaction does not scale beyond local[2], since each partition is written as one "
+          f"scan at 1 file {sc('full_scan', 1, 4, 'speedup_vs_1'):.1f}×) and mostly gain little beyond; the laptop "
+          f"has 4 performance cores. The exception is the full scan over 200 files per partition, which still improved "
+          f"from {sc('full_scan', 200, 4):.1f} s to {sc('full_scan', 200, 8):.1f} s at local[8]. Compaction does not scale beyond local[2], since each partition is written as one "
           f"output file. More threads hide part of the small-file cost for single-partition queries (filter overhead "
           f"{ov('filter', 1):.1f}× at local[1], {ov('filter', 8):.1f}× at local[8]), but full scans stay "
           f"{min(ov('full_scan', c) for c in (1, 2, 4, 8)):.0f}–{max(ov('full_scan', c) for c in (1, 2, 4, 8)):.0f}× "
